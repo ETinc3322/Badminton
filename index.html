@@ -66,7 +66,7 @@
   #btn-create-room { background: var(--amber); border-color: var(--amber); color: #451a03; }
   #btn-join-room { background: #3b82f6; border-color: #3b82f6; color: var(--bg); }
   .choice[aria-pressed="true"] { border-color: var(--blue); color: #93c5fd; background: rgb(59 130 246 / .2); }
-  #pick-red[aria-pressed="true"], #local-pick-red[aria-pressed="true"] {
+  :is(#pick-red, #local-pick-red, #test-pick-red)[aria-pressed="true"] {
     border-color: var(--red);
     color: #fca5a5;
     background: rgb(239 68 68 / .22);
@@ -164,6 +164,7 @@
         </div>
         <p id="join-feedback" class="feedback" role="status"></p>
       </form>
+      <button class="btn" id="btn-start-test">單人測試</button>
     </div>
   </section>
 
@@ -218,6 +219,11 @@
       <section class="quiz panel stack" aria-label="答題">
         <p class="q-tag" id="q-tag" role="status"></p>
         <h2 class="q-title" id="q-title"></h2>
+        <div class="choice-group" id="test-role-picker" role="group" aria-label="切換測試角色" hidden>
+          <button class="choice" id="test-pick-host" aria-pressed="true">主持人</button>
+          <button class="choice" id="test-pick-blue" aria-pressed="false">藍方</button>
+          <button class="choice" id="test-pick-red" aria-pressed="false">紅方</button>
+        </div>
         <div class="choice-group" id="local-side-picker" role="group" aria-label="選擇代答陣營" hidden>
           <button class="choice" id="local-pick-blue" aria-pressed="true">藍方代答</button>
           <button class="choice" id="local-pick-red" aria-pressed="false">紅方代答</button>
@@ -356,6 +362,7 @@
   const state = {
     roomCode: '',
     isHost: false,
+    isTesting: false,
     connected: false,
     started: false,
     targetScore: 11,
@@ -504,7 +511,7 @@
     channel = null;
     clearTimeout(joinTimer);
     waitingForEntry = false;
-    Object.assign(state, { isHost: false, connected: false, started: false, myRole: null, roomCode: '' });
+    Object.assign(state, { isHost: false, isTesting: false, connected: false, started: false, myRole: null, roomCode: '' });
     $('settings-panel').close();
     $('winner-overlay').close();
     showScreen('title');
@@ -525,6 +532,17 @@
     const code = Array.from(crypto.getRandomValues(new Uint8Array(6)), byte =>
       alphabet[byte % alphabet.length]).join('');
     enterRoom(code, true);
+  };
+  $('btn-start-test').onclick = () => {
+    Object.assign(state, {
+      isHost: true,
+      isTesting: true,
+      targetScore: selectedTarget,
+      usedNormal: [],
+      usedHard: []
+    });
+    $('game-room-mini').textContent = '單人測試';
+    startMatch();
   };
   $('join-room-form').onsubmit = event => {
     event.preventDefault();
@@ -559,7 +577,7 @@
     channel = null;
   });
   window.addEventListener('pageshow', event => {
-    if (event.persisted && state.roomCode) leaveRoom('', false);
+    if (event.persisted && (state.roomCode || state.isTesting)) leaveRoom('', false);
   });
 
   for (const [id, role] of [['pick-blue', 'blue'], ['pick-red', 'red'], ['pick-neutral', null]]) {
@@ -583,6 +601,7 @@
   }
 
   function startMatch() {
+    if (state.isTesting) state.myRole = null;
     Object.assign(state, {
       started: true,
       score: { blue: 0, red: 0 },
@@ -614,6 +633,18 @@
     $('btn-mute').textContent = muted ? '取消靜音' : '靜音';
   };
 
+  function canControlMatch() {
+    return state.isHost && (!state.isTesting || state.myRole === null);
+  }
+
+  for (const [id, role] of [['test-pick-host', null], ['test-pick-blue', 'blue'], ['test-pick-red', 'red']]) {
+    $(id).onclick = () => {
+      if (!state.isTesting) return;
+      state.myRole = role;
+      renderGameUI();
+    };
+  }
+
   for (const side of ['blue', 'red']) {
     $('local-pick-' + side).onclick = () => {
       state.localSide = side;
@@ -624,7 +655,7 @@
 
   document.querySelectorAll('.mini-adj').forEach(button => {
     button.onclick = () => {
-      if (!state.isHost || state.phase === 'gameover') return;
+      if (!canControlMatch() || state.phase === 'gameover') return;
       const { side, delta } = button.dataset;
       state.score[side] = Math.max(0, state.score[side] + Number(delta));
       checkWin();
@@ -639,7 +670,7 @@
   }
 
   $('btn-inline-next').onclick = () => {
-    if (!state.isHost || !['idle', 'revealed'].includes(state.phase)) return;
+    if (!canControlMatch() || !['idle', 'revealed'].includes(state.phase)) return;
     Object.assign(state, {
       currentQ: pickQuestion(false),
       phase: 'buzz',
@@ -650,13 +681,14 @@
     });
     sfx.hit();
     renderGameUI();
-    $('options-grid').firstElementChild?.focus();
+    if (state.isTesting) $('test-pick-blue').focus();
+    else $('options-grid').firstElementChild?.focus();
     broadcastMatch();
   };
 
   function canAnswer() {
     if (state.phase !== 'buzz' && state.phase !== 'defense') return false;
-    if (state.isHost && state.myRole === null) return true;
+    if (state.isHost && !state.isTesting && state.myRole === null) return true;
     return state.myRole !== null && (state.phase === 'buzz' || state.myRole === state.defender);
   }
 
@@ -705,22 +737,31 @@
   }
 
   function renderGameUI() {
+    const canControl = canControlMatch();
     $('score-blue').textContent = state.score.blue;
     $('score-red').textContent = state.score.red;
     $('target-badge').textContent = `${state.targetScore} 分制`;
-    $('role-mini').textContent = state.myRole ? `你是${teamName(state.myRole)}` : state.isHost ? '房主' : '觀戰';
-    $('score-settings').hidden = !state.isHost || state.phase === 'gameover';
-    $('local-side-picker').hidden = !(state.isHost && state.myRole === null && state.phase === 'buzz');
+    $('role-mini').textContent = state.myRole ? `你是${teamName(state.myRole)}` : state.isHost ? '主持人' : '觀戰';
+    $('score-settings').hidden = !canControl || state.phase === 'gameover';
+    $('btn-leave-game').textContent = state.isTesting ? '結束測試' : '離開房間';
+    $('btn-winner-home').textContent = $('btn-leave-game').textContent;
+    $('test-role-picker').hidden = !state.isTesting;
+    if (state.isTesting) {
+      $('test-pick-host').setAttribute('aria-pressed', state.myRole === null);
+      $('test-pick-blue').setAttribute('aria-pressed', state.myRole === 'blue');
+      $('test-pick-red').setAttribute('aria-pressed', state.myRole === 'red');
+    }
+    $('local-side-picker').hidden = !(canControl && !state.isTesting && state.myRole === null && state.phase === 'buzz');
     const idle = state.phase === 'idle';
     const revealed = state.phase === 'revealed' || (state.phase === 'gameover' && state.selectedIdx !== null);
     const asking = state.phase === 'buzz' || state.phase === 'defense';
     const canPlay = canAnswer();
     const grid = $('options-grid');
     const nextBtn = $('btn-inline-next');
-    nextBtn.hidden = !state.isHost || !(idle || state.phase === 'revealed');
+    nextBtn.hidden = !canControl || !(idle || state.phase === 'revealed');
     nextBtn.textContent = idle && !state.lastEvent ? '出題' : '下一題';
     const labels = {
-      idle: state.lastEvent || (state.isHost ? '' : '等待房主出題'),
+      idle: state.lastEvent || (canControl ? '' : state.isTesting ? '切換至主持人即可出題' : '等待房主出題'),
       buzz: '搶答',
       defense: `${teamName(state.defender)}防守`,
       revealed: state.lastEvent,
