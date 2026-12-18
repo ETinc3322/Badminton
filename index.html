@@ -119,6 +119,7 @@
 
   .quiz { min-width: 0; }
   .q-tag { color: #93c5fd; font-size: .875rem; font-weight: 750; }
+  .defense-clock { color: #fca5a5; font-size: .875rem; font-weight: 750; font-variant-numeric: tabular-nums; }
   .q-tag[data-phase="idle"] { color: #cbd5e1; }
   .q-tag:is([data-phase="defense"], [data-phase="revealed"]) { color: #fca5a5; }
   .q-title { font-size: clamp(18px, 4vw, 24px); line-height: 1.42; overflow-wrap: anywhere; }
@@ -217,7 +218,10 @@
         </div>
       </div>
       <section class="quiz panel stack" aria-label="答題">
-        <p class="q-tag" id="q-tag" role="status"></p>
+        <div class="row" id="question-status" hidden>
+          <p class="q-tag" id="q-tag" role="status"></p>
+          <span class="defense-clock" id="defense-clock" hidden></span>
+        </div>
         <h2 class="q-title" id="q-title"></h2>
         <div class="choice-group" id="test-role-picker" role="group" aria-label="切換測試角色" hidden>
           <button class="choice" id="test-pick-host" aria-pressed="true">主持人</button>
@@ -375,12 +379,17 @@
     defender: null,
     selectedIdx: null,
     lastEvent: '',
+    action: null,
+    serveSide: 'blue',
+    phaseEndsAt: 0,
+    buzzStartedAt: 0,
     usedNormal: [],
     usedHard: []
   };
   let selectedTarget = 11;
   let channel = null;
   let joinTimer;
+  let phaseTimer;
   let waitingForEntry = false;
 
   function shuffle(arr) {
@@ -415,13 +424,12 @@
     channel?.postMessage(message);
   }
 
-  function broadcastMatch(animTrigger = null, recipient = null) {
+  function broadcastMatch(recipient = null) {
     const currentQ = state.currentQ && { ...state.currentQ };
-    if (currentQ && state.selectedIdx === null) delete currentQ.a;
+    if (currentQ && !answerRevealed()) delete currentQ.a;
     send({
       type: 'MATCH',
       recipient,
-      animTrigger,
       match: {
         started: state.started,
         targetScore: state.targetScore,
@@ -431,14 +439,17 @@
         currentQ,
         defender: state.defender,
         selectedIdx: state.selectedIdx,
-        lastEvent: state.lastEvent
+        lastEvent: state.lastEvent,
+        action: state.action,
+        serveSide: state.serveSide,
+        phaseEndsAt: state.phaseEndsAt
       }
     });
   }
 
   function onRoomMessage({ data }) {
     if (state.isHost) {
-      if (data.type === 'JOIN') broadcastMatch(null, data.sender);
+      if (data.type === 'JOIN') broadcastMatch(data.sender);
       if (data.type === 'ANSWER') handleAnswer(data.index, data.side, data.round);
       return;
     }
@@ -451,18 +462,17 @@
     if (data.type !== 'MATCH' || (data.recipient && data.recipient !== pageId)) return;
     if (!state.connected && data.recipient !== pageId) return;
     const joining = !state.connected;
-    if (data.match.started && (!state.started || state.phase === 'gameover' && data.match.phase === 'idle')) {
-      resetRally();
-    }
+    const previousAction = state.action;
+    const newMatch = !state.started || state.phase === 'gameover' && data.match.phase === 'idle';
     clearTimeout(joinTimer);
     state.connected = true;
     Object.assign(state, data.match);
+    if (state.started && (newMatch || previousAction && !state.action)) resetRally(state.serveSide, previousAction?.type === 'block');
     if (joining) waitingForEntry = state.started;
     renderLobby();
     if (state.started && !waitingForEntry) {
       if ($('screen-game').hidden) showScreen('game');
       else renderGameUI();
-      if (data.animTrigger) triggerAnim(data.animTrigger.type, data.animTrigger.side);
     }
   }
 
@@ -510,8 +520,9 @@
     channel?.close();
     channel = null;
     clearTimeout(joinTimer);
+    clearTimeout(phaseTimer);
     waitingForEntry = false;
-    Object.assign(state, { isHost: false, isTesting: false, connected: false, started: false, myRole: null, roomCode: '' });
+    Object.assign(state, { isHost: false, isTesting: false, connected: false, started: false, myRole: null, roomCode: '', action: null, phaseEndsAt: 0 });
     $('settings-panel').close();
     $('winner-overlay').close();
     showScreen('title');
@@ -601,6 +612,7 @@
   }
 
   function startMatch() {
+    clearTimeout(phaseTimer);
     if (state.isTesting) state.myRole = null;
     Object.assign(state, {
       started: true,
@@ -609,7 +621,10 @@
       currentQ: null,
       selectedIdx: null,
       defender: null,
-      lastEvent: ''
+      lastEvent: '',
+      action: null,
+      serveSide: 'blue',
+      phaseEndsAt: 0
     });
     resetRally();
     showScreen('game');
@@ -655,7 +670,7 @@
 
   document.querySelectorAll('.mini-adj').forEach(button => {
     button.onclick = () => {
-      if (!canControlMatch() || state.phase === 'gameover') return;
+      if (!canControlMatch() || state.action || state.phase === 'gameover') return;
       const { side, delta } = button.dataset;
       state.score[side] = Math.max(0, state.score[side] + Number(delta));
       checkWin();
@@ -670,14 +685,15 @@
   }
 
   $('btn-inline-next').onclick = () => {
-    if (!canControlMatch() || !['idle', 'revealed'].includes(state.phase)) return;
+    if (!canControlMatch() || state.phase !== 'idle') return;
     Object.assign(state, {
       currentQ: pickQuestion(false),
       phase: 'buzz',
       round: state.round + 1,
       selectedIdx: null,
       defender: null,
-      lastEvent: ''
+      lastEvent: '',
+      buzzStartedAt: Date.now()
     });
     sfx.hit();
     renderGameUI();
@@ -707,33 +723,106 @@
         !state.currentQ || !Number.isInteger(index) || index < 0 || index >= state.currentQ.opts.length) return;
     const defending = state.phase === 'defense';
     if (defending ? state.defender !== side : state.phase !== 'buzz') return;
-
+    const now = Date.now();
     const opponent = side === 'blue' ? 'red' : 'blue';
-    let type;
-    if (index !== state.currentQ.a) {
-      type = 'whiff';
-      state.phase = 'revealed';
-      state.selectedIdx = index;
-      state.score[opponent]++;
-      state.lastEvent = `${teamName(opponent)}得 1 分`;
-      checkWin();
+    if (defending && now >= state.phaseEndsAt) {
+      advancePhase();
+    } else if (index !== state.currentQ.a) {
+      startFall(side, index, !defending);
     } else if (defending) {
-      type = 'save';
-      state.phase = 'idle';
-      state.currentQ = null;
-      state.lastEvent = `${teamName(side)}救球成功`;
+      setAction('block', side, 'block', BLOCK.travel + BLOCK.returnFlight);
     } else {
-      type = 'smash';
-      state.phase = 'defense';
       state.defender = opponent;
-      state.currentQ = pickQuestion(true);
-      state.round++;
+      const defenseMs = 3000 + Math.max(0, now - state.buzzStartedAt);
+      const defenderX = players[opponent].x;
+      const readyX = opponent === 'blue' ? Math.min(defenderX, 365) : Math.max(defenderX, 595);
+      setAction('smash', side, 'smash', SMASH.windup + SMASH.contactHold + SMASH.toRacket, {
+        defenseMs,
+        defenderX,
+        [opponent + 'X']: readyX
+      });
+    }
+  }
+
+  function setAction(type, side, phase, duration, details = {}) {
+    const now = Date.now();
+    const previous = state.action;
+    const start = previous ? specialShuttle(now) : getShuttlePosition();
+    state.action = {
+      type, side, at: now, start,
+      blueX: previous?.blueX ?? players.blue.x,
+      redX: previous?.redX ?? players.red.x,
+      ...details
+    };
+    state.phase = phase;
+    state.phaseEndsAt = now + duration;
+    syncPhase();
+  }
+
+  function startFall(side, selectedIdx, whiff) {
+    state.selectedIdx = selectedIdx;
+    state.serveSide = side === 'blue' ? 'red' : 'blue';
+    setAction('fall', side, 'landing', whiff ? FALL.whiffFlight : FALL.drop, { whiff });
+  }
+
+  function advancePhase() {
+    if (!state.isHost || !state.phaseEndsAt) return;
+    const now = Date.now();
+    if (now < state.phaseEndsAt) {
+      clearTimeout(phaseTimer);
+      phaseTimer = setTimeout(advancePhase, state.phaseEndsAt - now);
+      return;
     }
 
-    const animTrigger = { type, side };
-    triggerAnim(type, side);
+    if (state.phase === 'smash') {
+      state.phase = 'defense';
+      state.currentQ = pickQuestion(true);
+      state.selectedIdx = null;
+      state.round++;
+      state.phaseEndsAt = now + state.action.defenseMs;
+    } else if (state.phase === 'defense') {
+      startFall(state.defender, null, false);
+      return;
+    } else if (state.phase === 'landing') {
+      state.score[state.serveSide]++;
+      state.lastEvent = `${teamName(state.serveSide)}得 1 分`;
+      state.phase = 'revealed';
+      checkWin();
+      state.phaseEndsAt = state.phase === 'gameover' ? 0 : now + FALL.servePause;
+    } else {
+      const saved = state.phase === 'block';
+      const side = saved ? state.action.side : state.serveSide;
+      state.lastEvent = saved ? `${teamName(side)}擋球成功` : `${teamName(side)}發球`;
+      state.serveSide = saved ? (side === 'blue' ? 'red' : 'blue') : side;
+      state.action = null;
+      state.phase = 'idle';
+      state.phaseEndsAt = 0;
+      resetRally(state.serveSide, saved);
+    }
+    syncPhase();
+  }
+
+  function syncPhase() {
     renderGameUI();
-    broadcastMatch(animTrigger);
+    broadcastMatch();
+    clearTimeout(phaseTimer);
+    if (state.phaseEndsAt) phaseTimer = setTimeout(advancePhase, Math.max(0, state.phaseEndsAt - Date.now()));
+  }
+
+  function answerRevealed() {
+    return state.phase === 'revealed' || (state.phase === 'gameover' && state.action?.type === 'fall');
+  }
+
+  function renderDefenseClock(now = Date.now()) {
+    const clock = $('defense-clock');
+    if (state.phase !== 'defense') {
+      clock.hidden = true;
+      return;
+    }
+    const seconds = Math.ceil(Math.max(0, state.phaseEndsAt - now) / 100) / 10;
+    const label = `剩餘 ${seconds.toFixed(1)} 秒`;
+    if (clock.textContent !== label) clock.textContent = label;
+    clock.hidden = false;
   }
 
   function renderGameUI() {
@@ -742,7 +831,7 @@
     $('score-red').textContent = state.score.red;
     $('target-badge').textContent = `${state.targetScore} 分制`;
     $('role-mini').textContent = state.myRole ? `你是${teamName(state.myRole)}` : state.isHost ? '主持人' : '觀戰';
-    $('score-settings').hidden = !canControl || state.phase === 'gameover';
+    $('score-settings').hidden = !canControl || state.phase === 'gameover' || Boolean(state.action);
     $('btn-leave-game').textContent = state.isTesting ? '結束測試' : '離開房間';
     $('btn-winner-home').textContent = $('btn-leave-game').textContent;
     $('test-role-picker').hidden = !state.isTesting;
@@ -753,24 +842,28 @@
     }
     $('local-side-picker').hidden = !(canControl && !state.isTesting && state.myRole === null && state.phase === 'buzz');
     const idle = state.phase === 'idle';
-    const revealed = state.phase === 'revealed' || (state.phase === 'gameover' && state.selectedIdx !== null);
+    const revealed = answerRevealed();
     const asking = state.phase === 'buzz' || state.phase === 'defense';
     const canPlay = canAnswer();
     const grid = $('options-grid');
     const nextBtn = $('btn-inline-next');
-    nextBtn.hidden = !canControl || !(idle || state.phase === 'revealed');
+    nextBtn.hidden = !canControl || !idle;
     nextBtn.textContent = idle && !state.lastEvent ? '出題' : '下一題';
     const labels = {
       idle: state.lastEvent || (canControl ? '' : state.isTesting ? '切換至主持人即可出題' : '等待房主出題'),
       buzz: '搶答',
+      smash: '',
       defense: `${teamName(state.defender)}防守`,
+      block: '',
+      landing: '',
       revealed: state.lastEvent,
       gameover: ''
     };
     const status = labels[state.phase];
     if ($('q-tag').textContent !== status) $('q-tag').textContent = status;
     $('q-tag').dataset.phase = state.phase;
-    $('q-tag').hidden = !status;
+    $('question-status').hidden = !status;
+    renderDefenseClock();
     $('q-title').textContent = state.currentQ && (asking || revealed) ? state.currentQ.q : '';
     rally.mode = asking ? 'buzz' : 'idle';
 
@@ -823,24 +916,27 @@
   };
 
   const SMASH = {
-    windupDuration: 0.18,
-    contactHold: 0.085,
-    flightDuration: 0.38,
-    jumpHeight: 42,
+    windup: 240,
+    contactHold: 95,
+    toRacket: 245,
+    jumpHeight: 54,
     contactAngle: -0.95,
     backswingAngle: -2.1
   };
 
+  const BLOCK = { travel: 165, returnFlight: 440, angle: -0.52 };
+  const FALL = { drop: 310, whiffFlight: 570, servePause: 800 };
+
   const players = {
-    blue: { x: 240, y: 455, vx: 0, targetX: 240, facing: 1, color: '#3b82f6', swing: 0, backswing: 0, whiffT: 0, jumpY: 0, diveT: 0 },
-    red:  { x: 720, y: 455, vx: 0, targetX: 720, facing: -1, color: '#ef4444', swing: 0, backswing: 0, whiffT: 0, jumpY: 0, diveT: 0 }
+    blue: { x: 240, y: 455, vx: 0, targetX: 240, facing: 1, color: '#3b82f6', swing: 0, backswing: 0, whiffT: 0, jumpY: 0 },
+    red:  { x: 720, y: 455, vx: 0, targetX: 720, facing: -1, color: '#ef4444', swing: 0, backswing: 0, whiffT: 0, jumpY: 0 }
   };
 
   const rally = {
     mode: 'idle', // 'idle' | 'buzz'
     from: 'blue',
     to: 'red',
-    shotType: 'clear', // 'clear' | 'drop' | 'drive' | 'push' | 'smash'
+    shotType: 'clear', // 'clear' | 'drop' | 'drive' | 'push'
     t: 0,
     duration: 1.55,
     startX: 265, startY: 360,
@@ -849,17 +945,16 @@
   };
 
   let hitFlash = null; // { x, y, life }
-  let smashWindup = null;
-  let smashHold = 0;
+  let lastActionSound = '';
 
-  function resetRally() {
-    for (const [side, x] of [['blue', 240], ['red', 720]]) {
-      Object.assign(players[side], { x, targetX: x, vx: 0, swing: 0, backswing: 0, whiffT: 0, jumpY: 0, diveT: 0 });
+  function resetRally(fromSide = 'blue', keepPositions = false) {
+    for (const [side, baseX] of [['blue', 240], ['red', 720]]) {
+      const p = players[side];
+      const x = keepPositions ? p.x : baseX;
+      Object.assign(p, { x, targetX: x, vx: 0, swing: 0, backswing: 0, whiffT: 0, jumpY: 0 });
     }
-    smashWindup = null;
-    smashHold = 0;
-    planNextShot('blue', 'clear');
-    const target = getRacketStrikePoint('red', 'clear');
+    planNextShot(fromSide, 'clear');
+    const target = getRacketStrikePoint(rally.to, 'clear');
     rally.endX = target.x;
     rally.endY = target.y;
     hitFlash = null;
@@ -868,7 +963,7 @@
   function getRacketStrikePoint(side, shotType) {
     const p = players[side];
     const dir = p.facing;
-    if (shotType === 'clear' || shotType === 'smash') {
+    if (shotType === 'clear') {
       return { x: p.x + dir * 24, y: p.y - 108 - p.jumpY };
     } else if (shotType === 'drop' || shotType === 'push') {
       return { x: p.x + dir * 32, y: p.y - 68 };
@@ -906,16 +1001,9 @@
       players[toSide].targetX = toSide === 'blue' ? 320 + Math.random() * 65 : 575 + Math.random() * 65;
       rally.duration = 1.08 + Math.random() * 0.12;
       rally.arcH = 55;
-    } else if (type === 'smash') {
-      players[toSide].targetX = toSide === 'blue' ? 190 : 770;
-      rally.duration = SMASH.flightDuration;
-      rally.arcH = 6;
-      const target = getRacketStrikePoint(toSide, type);
-      rally.endX = target.x;
-      rally.endY = target.y;
     }
 
-    const sPt = type === 'smash' ? getSmashContactPoint(fromSide) : getRacketStrikePoint(fromSide, type);
+    const sPt = getRacketStrikePoint(fromSide, type);
     rally.from = fromSide;
     rally.to = toSide;
     rally.shotType = type;
@@ -926,71 +1014,124 @@
     hitFlash = { x: sPt.x, y: sPt.y, life: 0.22 };
   }
 
-  function getSmashContactPoint(side) {
-    const p = players[side];
+  function clampProgress(progress) {
+    return Math.max(0, Math.min(1, progress));
+  }
+
+  function interpolate(start, end, progress, arc = 0) {
     return {
-      x: p.x + p.facing * (10 + 54 * Math.cos(SMASH.contactAngle)),
-      y: p.y - SMASH.jumpHeight - 66 + 54 * Math.sin(SMASH.contactAngle)
+      x: start.x + (end.x - start.x) * progress,
+      y: start.y + (end.y - start.y) * progress - Math.sin(Math.PI * progress) * arc
     };
   }
 
-  function triggerAnim(type, side) {
-    if (type === 'whiff') sfx.whiff();
-    if (type === 'save') sfx.save();
-    if (reducedMotion.matches) {
-      if (type === 'smash') sfx.smash();
-      return;
+  function contactPoint(x, side, angle, jump = 0) {
+    const facing = side === 'blue' ? 1 : -1;
+    return {
+      x: x + facing * (10 + 54 * Math.cos(angle)),
+      y: COURT.floorY - jump - 66 + 54 * Math.sin(angle)
+    };
+  }
+
+  function specialShuttle(now) {
+    const { type, side, at, start, blueX, redX } = state.action;
+    const x = side === 'blue' ? blueX : redX;
+    const otherX = side === 'blue' ? redX : blueX;
+    const elapsed = Math.max(0, now - at);
+    const facing = side === 'blue' ? 1 : -1;
+    if (type === 'smash') {
+      const contact = contactPoint(x, side, SMASH.contactAngle, SMASH.jumpHeight);
+      if (elapsed < SMASH.windup) return interpolate(start, contact, elapsed / SMASH.windup, 44);
+      const net = { x: COURT.netX + facing * 8, y: COURT.netTopY - 25 };
+      const target = contactPoint(otherX, state.defender, BLOCK.angle);
+      const nearRacket = { x: target.x - facing * 42, y: target.y - 14 };
+      const flightTime = elapsed - SMASH.windup - SMASH.contactHold;
+      if (flightTime < SMASH.toRacket) {
+        const progress = clampProgress(flightTime / SMASH.toRacket);
+        const netProgress = (net.x - contact.x) / (nearRacket.x - contact.x);
+        return progress < netProgress
+          ? interpolate(contact, net, progress / netProgress)
+          : interpolate(net, nearRacket, (progress - netProgress) / (1 - netProgress));
+      }
+      const progress = state.phase === 'defense'
+        ? clampProgress(1 - (state.phaseEndsAt - now) / state.action.defenseMs)
+        : 0;
+      return interpolate(nearRacket, target, 0.85 * progress);
+    }
+
+    if (type === 'block') {
+      const contact = contactPoint(x, side, BLOCK.angle);
+      if (elapsed < BLOCK.travel) return interpolate(start, contact, elapsed / BLOCK.travel);
+      const target = { x: otherX + facing * -24, y: COURT.floorY - 108 };
+      return interpolate(contact, target, clampProgress((elapsed - BLOCK.travel) / BLOCK.returnFlight), 125);
+    }
+
+    const whiff = state.action.whiff;
+    const miss = { x: x + facing * 39, y: COURT.floorY - 96 };
+    const approach = whiff ? 235 : 0;
+    if (elapsed < approach) return interpolate(start, miss, elapsed / approach, 48);
+    const fallStart = whiff ? miss : start;
+    const progress = clampProgress((elapsed - approach) / (whiff ? FALL.whiffFlight - approach : FALL.drop));
+    return {
+      x: fallStart.x - facing * 20 * progress,
+      y: fallStart.y + (COURT.floorY - 4 - fallStart.y) * progress * progress
+    };
+  }
+
+  function updateActionPose(now) {
+    const { type, side, at, blueX, redX, whiff, defenderX } = state.action;
+    const elapsed = Math.max(0, now - at);
+    players.blue.x = blueX;
+    players.red.x = redX;
+    for (const player of Object.values(players)) {
+      player.swing = player.backswing = player.jumpY = player.whiffT = 0;
     }
     const p = players[side];
-    const shuttle = type === 'smash' ? getShuttlePosition() : null;
-    smashWindup = null;
-    smashHold = 0;
     if (type === 'smash') {
-      smashWindup = { side, progress: 0, start: shuttle };
-      p.backswing = 0;
-      p.swing = 0;
-      p.whiffT = 0;
-      p.diveT = 0;
-      hitFlash = null;
-    } else if (type === 'whiff') {
-      p.whiffT = 0.85;
-    } else if (type === 'save') {
-      p.diveT = 0.65;
+      const defender = players[state.defender];
+      const preparation = clampProgress(elapsed / SMASH.windup);
+      defender.x = defenderX + (defender.x - defenderX) * preparation;
+      const release = elapsed - SMASH.windup - SMASH.contactHold;
+      p.jumpY = SMASH.jumpHeight * Math.sin(preparation * Math.PI / 2) *
+        (1 - clampProgress(release / 285));
+      p.swing = 1 - clampProgress(release / 270);
+    } else if (type === 'fall' && whiff) {
+      p.whiffT = 0.55 * (1 - clampProgress((elapsed - 150) / 370));
     }
+  }
+
+  function playActionSound(now) {
+    if (!state.action) return;
+    const { type, at, whiff } = state.action;
+    const soundAt = at + (type === 'smash' ? SMASH.windup : type === 'block' ? BLOCK.travel : whiff ? 150 : FALL.drop);
+    const key = type + at;
+    if (key === lastActionSound || now < soundAt) return;
+    lastActionSound = key;
+    if (now - soundAt > 300) return;
+    if (type === 'smash') sfx.smash();
+    else if (type === 'block') sfx.save();
+    else sfx.whiff();
   }
 
   let lastTs = performance.now();
   function loop(ts) {
     const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
     lastTs = ts;
-    if (!$('screen-game').hidden && !reducedMotion.matches) {
-      update(dt);
-      draw();
+    if (!$('screen-game').hidden) {
+      const now = Date.now();
+      if (state.isHost && state.phaseEndsAt && now >= state.phaseEndsAt) advancePhase();
+      if (state.phase === 'defense') renderDefenseClock(now);
+      playActionSound(now);
+      if (!reducedMotion.matches) {
+        if (state.action) updateActionPose(now);
+        else update(dt);
+        draw(now);
+      }
     }
     requestAnimationFrame(loop);
   }
 
   function update(dt) {
-    if (smashWindup) {
-      const { side } = smashWindup;
-      const progress = Math.min(1, smashWindup.progress + dt / SMASH.windupDuration);
-      smashWindup.progress = progress;
-      players[side].jumpY = SMASH.jumpHeight * Math.sin(progress * Math.PI / 2);
-      if (progress === 1) {
-        smashWindup = null;
-        planNextShot(side, 'smash');
-        smashHold = SMASH.contactHold;
-        sfx.smash();
-      }
-      return;
-    }
-
-    // Hold the contact frame, then spend any remaining frame time on the shot.
-    const held = Math.min(dt, smashHold);
-    smashHold -= held;
-    dt -= held;
-    if (dt === 0) return;
-
     // Update players with capped smooth acceleration (no teleporting)
     const maxSpeed = rally.mode === 'buzz' ? 285 : 210;
     ['blue', 'red'].forEach(side => {
@@ -1006,8 +1147,6 @@
 
       p.swing = Math.max(0, p.swing - dt * 3.8);
       p.whiffT = Math.max(0, p.whiffT - dt);
-      p.diveT = Math.max(0, p.diveT - dt);
-      p.jumpY = Math.max(0, p.jumpY - dt * (rally.shotType === 'smash' ? 145 : 85));
     });
 
     // Update shuttlecock progress
@@ -1080,7 +1219,7 @@
     ctx.stroke();
   }
 
-  function drawPlayer(side) {
+  function drawPlayer(side, now) {
     const p = players[side];
     const dir = p.facing;
     const x = p.x;
@@ -1093,10 +1232,9 @@
     ctx.ellipse(x, COURT.floorY + 6, 26, 7, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Tilt during whiff or dive
+    // Tilt during a missed swing
     ctx.translate(x, y);
     if (p.whiffT > 0) ctx.rotate(dir * 0.28 * Math.sin(p.whiffT * 10));
-    if (p.diveT > 0) ctx.rotate(dir * 0.42);
 
     // Legs
     ctx.strokeStyle = '#e2e8f0';
@@ -1121,13 +1259,18 @@
 
     // Racket arm angle: backswing (pull back) -> swing forward -> ready
     let armAngle = dir === 1 ? -0.45 : Math.PI + 0.45;
-    if (smashWindup?.side === side) {
-      const swing = Math.max(0, (smashWindup.progress - 0.6) / 0.4);
+    const action = state.action;
+    const elapsed = action ? now - action.at : 0;
+    if (action?.side === side && action.type === 'smash' && elapsed < SMASH.windup) {
+      const swing = clampProgress((elapsed / SMASH.windup - 0.55) / 0.45);
       const angle = SMASH.backswingAngle + (SMASH.contactAngle - SMASH.backswingAngle) * swing;
       armAngle = dir === 1 ? angle : Math.PI - angle;
-    } else if (rally.shotType === 'smash' && rally.from === side && p.swing > 0) {
+    } else if (action?.side === side && action.type === 'smash' && p.swing > 0) {
       const progress = 1 - p.swing;
       const angle = SMASH.contactAngle * p.swing - 0.45 * progress + 1.55 * Math.sin(progress * Math.PI);
+      armAngle = dir === 1 ? angle : Math.PI - angle;
+    } else if (action?.side === side && action.type === 'block') {
+      const angle = BLOCK.angle + Math.sin(clampProgress((elapsed - BLOCK.travel) / 240) * Math.PI) * 0.65;
       armAngle = dir === 1 ? angle : Math.PI - angle;
     } else if (p.backswing > 0) {
       armAngle += (dir === 1 ? -1 : 1) * 1.15 * p.backswing;
@@ -1200,31 +1343,61 @@
   }
 
   function getShuttlePosition(t = Math.min(1, rally.t)) {
-    if (smashWindup) {
-      const { side, progress, start } = smashWindup;
-      const contact = getSmashContactPoint(side);
-      return {
-        x: start.x + (contact.x - start.x) * progress,
-        y: start.y + (contact.y - start.y) * progress
-      };
-    }
-    return {
-      x: rally.startX + (rally.endX - rally.startX) * t,
-      y: rally.startY + (rally.endY - rally.startY) * t - Math.sin(t * Math.PI) * rally.arcH
-    };
+    return interpolate({ x: rally.startX, y: rally.startY }, { x: rally.endX, y: rally.endY }, t, rally.arcH);
   }
 
-  function drawShuttlecock() {
-    const t = Math.min(1, rally.t);
-    const { x, y } = getShuttlePosition(t);
+  function drawBurningTrail(tail, head, now) {
+    const dx = head.x - tail.x;
+    const dy = head.y - tail.y;
+    const length = Math.hypot(dx, dy);
+    if (length < 1) return;
 
-    // Trail for smash / buzz
-    if (!smashWindup && (rally.shotType === 'smash' || rally.mode === 'buzz')) {
-      ctx.strokeStyle = rally.shotType === 'smash' ? 'rgba(251,146,60,0.65)' : 'rgba(255,255,255,0.28)';
-      ctx.lineWidth = rally.shotType === 'smash' ? 6 : 3;
+    ctx.save();
+    ctx.lineCap = 'round';
+    const gradient = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+    gradient.addColorStop(0, 'rgba(239,68,68,0)');
+    gradient.addColorStop(0.55, '#f97316');
+    gradient.addColorStop(1, '#fff4b3');
+    ctx.strokeStyle = gradient;
+    ctx.shadowColor = '#f97316';
+    ctx.shadowBlur = 16;
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(tail.x, tail.y);
+    ctx.lineTo(head.x, head.y);
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    for (let i = 1; i <= 7; i++) {
+      const progress = i / 8;
+      const point = interpolate(tail, head, progress);
+      const flicker = Math.sin(i * 6.7 + now / 55) * (1 - progress) * 18;
+      ctx.fillStyle = i % 2 ? '#fb923c' : '#fcd34d';
+      ctx.globalAlpha = progress;
       ctx.beginPath();
-      const trail = getShuttlePosition(Math.max(0, t - 0.14));
-      ctx.moveTo(trail.x, trail.y);
+      ctx.arc(point.x - dy / length * flicker, point.y + dx / length * flicker, 2.5, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawShuttlecock(now) {
+    const t = Math.min(1, rally.t);
+    const action = state.action;
+    const point = action ? specialShuttle(now) : getShuttlePosition(t);
+    const release = action?.type === 'smash' ? action.at + SMASH.windup + SMASH.contactHold : 0;
+    const burning = release > 0 && now > release;
+    const holding = release > 0 && now >= release - SMASH.contactHold && now <= release;
+    const tail = action
+      ? specialShuttle(burning ? Math.max(release, now - (state.phase === 'defense' ? 620 : 48)) : now - 40)
+      : getShuttlePosition(Math.max(0, t - 0.14));
+    const { x, y } = point;
+    if (burning) drawBurningTrail(tail, point, now);
+    else if (!action && rally.mode === 'buzz') {
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(tail.x, tail.y);
       ctx.lineTo(x, y);
       ctx.stroke();
     }
@@ -1232,36 +1405,66 @@
     // Shuttlecock feathers + cork
     ctx.save();
     ctx.translate(x, y);
-    const vx = rally.endX - rally.startX;
-    const vy = (rally.endY - rally.startY) - Math.cos(t * Math.PI) * Math.PI * rally.arcH;
-    ctx.rotate(Math.atan2(vy, vx));
+    const facing = (action?.side ?? rally.from) === 'blue' ? 1 : -1;
+    const vx = holding ? COURT.netX + facing * 8 - x : x - tail.x;
+    const vy = holding ? COURT.netTopY - 25 - y : y - tail.y;
+    ctx.rotate(vx || vy ? Math.atan2(vy, vx) : facing === 1 ? 0 : Math.PI);
     ctx.fillStyle = '#f8fafc';
     ctx.beginPath();
     ctx.moveTo(-10, -5); ctx.lineTo(0, 0); ctx.lineTo(-10, 5);
     ctx.closePath(); ctx.fill();
-    ctx.fillStyle = rally.shotType === 'smash' ? '#fb923c' : '#e2e8f0';
+    ctx.fillStyle = burning ? '#fb923c' : '#e2e8f0';
     ctx.beginPath();
     ctx.arc(2, 0, 4, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
-  function draw() {
-    drawCourt();
-    drawPlayer('blue');
-    drawNet();
-    drawPlayer('red');
-    drawShuttlecock();
-
-    if (hitFlash) {
-      ctx.save();
+  function drawImpact(now) {
+    const action = state.action;
+    if (!action) {
+      if (!hitFlash) return;
       ctx.strokeStyle = `rgba(253,224,71,${hitFlash.life * 4})`;
       ctx.lineWidth = 3;
-      const r = (0.22 - hitFlash.life) * 90 + 6;
-      ctx.beginPath(); ctx.arc(hitFlash.x, hitFlash.y, r, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
+      const radius = (0.22 - hitFlash.life) * 90 + 6;
+      ctx.beginPath();
+      ctx.arc(hitFlash.x, hitFlash.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      return;
     }
 
+    if (action.type === 'fall') return;
+    const smash = action.type === 'smash';
+    const impactAt = action.at + (smash ? SMASH.windup : BLOCK.travel);
+    const elapsed = now - impactAt;
+    if (elapsed < 0 || elapsed >= 300) return;
+    const age = Math.max(0, elapsed - (smash ? SMASH.contactHold : 0)) / (smash ? 205 : 300);
+    const x = action.side === 'blue' ? action.blueX : action.redX;
+    const point = contactPoint(x, action.side, smash ? SMASH.contactAngle : BLOCK.angle, smash ? SMASH.jumpHeight : 0);
+    const radius = 10 + age * (smash ? 48 : 100);
+    ctx.save();
+    ctx.globalAlpha = 1 - age;
+    ctx.strokeStyle = smash ? '#fde68a' : '#ffffff';
+    ctx.shadowColor = ctx.strokeStyle;
+    ctx.shadowBlur = smash ? 18 : 28;
+    ctx.lineWidth = smash ? 4 : 6;
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+    if (!smash) {
+      ctx.moveTo(point.x + radius * 0.72, point.y);
+      ctx.ellipse(point.x, point.y, radius * 0.72, radius * 0.48, 0, 0, 2 * Math.PI);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw(now = Date.now()) {
+    drawCourt();
+    drawPlayer('blue', now);
+    drawNet();
+    drawPlayer('red', now);
+    drawShuttlecock(now);
+    drawImpact(now);
   }
 
   resetRally();
