@@ -2,338 +2,251 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>羽球心理戰</title>
 <style>
   :root {
-    --bg: #0f172a;
-    --card: #1e293b;
-    --card-border: #334155;
-    --text: #f8fafc;
-    --muted: #94a3b8;
-    --blue: #3b82f6;
-    --blue-dark: #1d4ed8;
-    --red: #ef4444;
-    --red-dark: #b91c1c;
-    --green: #22c55e;
-    --amber: #f59e0b;
+    color-scheme: dark;
+    --bg: #101714;
+    --panel: #19231e;
+    --input: #111b16;
+    --line: #34443a;
+    --text: #f2f7ee;
+    --muted: #b3c3b7;
+    --accent: #cff275;
+    --blue: #99c6ff;
+    --red: #ffaaa1;
+    font-family: system-ui, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
   }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    margin: 0; padding: 0;
-    background: var(--bg);
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100dvh; color: var(--text); background: var(--bg); }
+  h1, h2, p { margin: 0; }
+  button, input { font: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+
+  .app { width: min(100% - 28px, 1120px); margin: auto; padding: clamp(16px, 4vw, 42px) 0 32px; }
+  .entry { width: min(100%, 470px); margin: clamp(18px, 9vh, 90px) auto 0; }
+  .entry-header { margin-bottom: 22px; border-left: 4px solid var(--accent); padding-left: 16px; }
+  .entry-header h1 { font-size: clamp(32px, 8vw, 54px); line-height: 1.15; letter-spacing: -.045em; }
+  .panel { padding: clamp(14px, 3vw, 24px); border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+  .stack { display: grid; gap: 12px; }
+  .lobby-header, .bar, .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .lobby-header { margin-bottom: 14px; }
+  .lobby-header h2 { font-size: 22px; }
+  .subtle, .field-label { color: var(--muted); font-size: .875rem; }
+  .field-label { font-weight: 650; }
+  .room-code { font-size: clamp(24px, 7vw, 34px); font-family: ui-monospace, monospace; letter-spacing: .12em; }
+  .match-room { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-width: 0; }
+  .match-room strong { font-size: 1.075rem; }
+  .match-room span { overflow-wrap: anywhere; }
+  .choice-group { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
+
+  .btn, .choice, .mini-adj, .opt-btn {
+    min-height: 44px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--input);
     color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
-    min-height: 100dvh;
-    overflow-x: hidden;
+    font-weight: 700;
   }
-  .app {
+  .btn, .choice { padding: 9px 12px; }
+  .btn { white-space: nowrap; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #172111; }
+  .choice[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: #243320; }
+  .btn:disabled, .opt-btn:disabled { cursor: default; }
+  .btn:disabled { opacity: .55; }
+  @media (hover: hover) {
+    :is(.btn, .choice, .mini-adj, .opt-btn):enabled:hover { border-color: var(--accent); }
+    .btn.primary:enabled:hover { background: #def99d; }
+  }
+  input {
+    min-width: 0;
     width: 100%;
-    max-width: 560px;
-    margin: 0 auto;
-    padding: 10px 12px 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    min-height: 44px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--input);
+    color: var(--text);
+    padding: 9px 12px;
+    font-size: 1rem;
   }
-  .hidden { display: none !important; }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--card-border);
-    border-radius: 16px;
-    padding: 14px;
-    width: 100%;
-    overflow: hidden;
-  }
-  .btn {
-    border: none; border-radius: 12px; padding: 12px 16px;
-    font-size: 16px; font-weight: 700; color: #fff; background: #334155;
-    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    user-select: none; transition: transform 0.08s ease, opacity 0.15s ease;
-  }
-  .btn:active { transform: scale(0.97); }
-  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .btn-blue { background: var(--blue); }
-  .btn-green { background: var(--green); color: #052e16; }
-  .btn-amber { background: var(--amber); color: #451a03; }
-  .btn-sm { padding: 7px 11px; font-size: 13px; border-radius: 9px; }
-  .btn-block { width: 100%; }
-  input[type="text"], input[type="password"] {
-    width: 100%; min-width: 0; flex: 1 1 120px;
-    background: #0f172a; border: 1px solid #475569; border-radius: 10px;
-    padding: 11px 12px; color: var(--text); font-size: 16px; outline: none;
-  }
-  .title-screen {
-    min-height: 80dvh; display: flex; flex-direction: column;
-    justify-content: center; align-items: center; gap: 18px; text-align: center;
-  }
-  .game-title {
-    font-size: clamp(32px, 8vw, 44px); font-weight: 900; letter-spacing: 2px; margin: 0;
-    background: linear-gradient(90deg, #60a5fa, #f8fafc, #f87171);
-    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-  }
-  .row-wrap { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; align-items: center; }
-  .seg-group { display: flex; gap: 8px; width: 100%; }
-  .seg-btn {
-    flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #475569;
-    background: #0f172a; color: var(--muted); font-size: 15px; font-weight: 700; cursor: pointer;
-  }
-  .seg-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
-  .room-badge {
-    font-size: 24px; font-weight: 900; letter-spacing: 4px; color: #fde047;
-    background: #0f172a; padding: 6px 14px; border-radius: 10px; border: 1px solid #475569;
-  }
-  .team-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .team-box {
-    border-radius: 14px; padding: 14px 10px; text-align: center;
-    border: 2px solid transparent; cursor: pointer; background: #0f172a;
-  }
-  .team-box.blue { border-color: rgba(59,130,246,0.5); }
-  .team-box.blue.selected { background: rgba(59,130,246,0.22); border-color: var(--blue); }
-  .team-box.red { border-color: rgba(239,68,68,0.5); }
-  .team-box.red.selected { background: rgba(239,68,68,0.22); border-color: var(--red); }
-  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .room-mini { font-size: 13px; color: var(--muted); font-weight: 600; }
-  .host-panel {
-    background: #0f172a; border: 1px solid #334155; border-radius: 12px;
-    padding: 10px; display: flex; flex-direction: column; gap: 8px;
-  }
+  #input-room-code { text-transform: uppercase; }
+  .feedback { color: #ffb6aa; font-size: .875rem; }
+  .feedback:empty { display: none; }
+
+  .bar { margin-bottom: 12px; }
+  .bar .row { gap: 6px; }
+  .bar .btn { padding-inline: 9px; font-size: .875rem; }
+  .match-layout { display: grid; gap: 12px; align-items: start; }
+  .arena { display: grid; gap: 8px; min-width: 0; }
   .scoreboard {
-    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
-    background: var(--card); border: 1px solid var(--card-border); border-radius: 14px; padding: 8px 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    text-align: center;
+    gap: 4px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--panel);
   }
-  .score-side { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .score-label { font-size: 13px; font-weight: 800; letter-spacing: 1px; }
-  .score-num { font-size: 32px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
-  .blue-txt { color: #60a5fa; }
-  .red-txt { color: #f87171; }
-  .score-mid { text-align: center; font-size: 12px; color: var(--muted); font-weight: 700; padding: 0 4px; }
-  .score-ctrl { display: flex; gap: 4px; margin-top: 4px; }
-  .mini-adj {
-    border: none; background: #334155; color: #fff; border-radius: 6px;
-    width: 26px; height: 22px; font-size: 14px; font-weight: 800; cursor: pointer;
+  .score-side { display: flex; align-items: center; justify-content: center; gap: clamp(6px, 2vw, 16px); }
+  .score-side div, .score-mid { display: grid; gap: 2px; }
+  .score-label { font-size: .875rem; font-weight: 650; }
+  .score-num { font-size: clamp(30px, 7vw, 52px); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .blue-txt { color: var(--blue); }
+  .red-txt { color: var(--red); }
+  .arena-wrap { border: 1px solid var(--line); border-radius: 14px; overflow: clip; background: var(--panel); }
+  canvas { display: block; width: 100%; height: auto; aspect-ratio: 2.15 / 1; object-fit: cover; object-position: center bottom; }
+
+  .quiz { min-width: 0; }
+  .q-tag { color: var(--accent); font-size: .875rem; font-weight: 750; }
+  .q-title { font-size: clamp(18px, 4vw, 24px); line-height: 1.42; overflow-wrap: anywhere; }
+  .q-title:empty { display: none; }
+  .options-grid { display: grid; gap: 8px; }
+  .options-grid:empty { display: none; }
+  .opt-btn { padding: 10px 12px; text-align: left; line-height: 1.4; overflow-wrap: anywhere; }
+  .opt-btn.correct { border-color: #87cba0; color: #c8f9d4; background: #20382a; }
+  .opt-btn.wrong { border-color: #dc9186; color: #ffe1db; background: #3a2623; }
+  .opt-btn .result { display: block; margin-top: 4px; font-size: .8rem; }
+  .score-ctrl { display: flex; gap: 6px; }
+  .mini-adj { min-width: 44px; font-size: 1.15rem; }
+  dialog { width: min(100% - 28px, 400px); max-height: calc(100% - 28px); color: var(--text); }
+  dialog::backdrop { background: #080e0bd9; }
+  #winner-score { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+  @media (min-width: 720px) {
+    .match-layout { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; }
   }
-  .arena-wrap {
-    position: relative; width: 100%; border-radius: 14px; overflow: hidden;
-    border: 1px solid var(--card-border); background: #0b1220;
+  @media (max-width: 380px) {
+    .app { width: calc(100% - 20px); }
+    .bar { align-items: flex-start; }
+    .match-room { flex-direction: column; gap: 0; }
+    .scoreboard { padding-inline: 6px; }
   }
-  canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
-  .status-pill {
-    position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
-    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.35);
-    color: #f8fafc; font-size: 12px; font-weight: 700; padding: 4px 12px;
-    border-radius: 999px; white-space: nowrap; pointer-events: none;
-  }
-  .countdown-bar {
-    position: absolute; bottom: 0; left: 0; right: 0; height: 6px;
-    background: rgba(15, 23, 42, 0.65); overflow: hidden;
-  }
-  .countdown-fill {
-    height: 100%; width: 0%;
-    background: linear-gradient(90deg, #f59e0b, #ef4444);
-    transition: width 0.08s linear;
-  }
-  .quiz-box { display: flex; flex-direction: column; gap: 10px; }
-  .q-text {
-    background: var(--card); border: 1px solid var(--card-border); border-radius: 14px;
-    padding: 14px; font-size: 17px; font-weight: 700; line-height: 1.45; min-height: 62px;
-    display: flex; flex-direction: column; justify-content: center; gap: 4px;
-  }
-  .q-tag {
-    font-size: 11px; font-weight: 800; letter-spacing: 1px; width: fit-content;
-    padding: 2px 8px; border-radius: 999px;
-  }
-  .tag-normal { background: rgba(59,130,246,0.2); color: #93c5fd; }
-  .tag-hard { background: rgba(239,68,68,0.22); color: #fca5a5; }
-  .tag-wait { background: rgba(148,163,184,0.2); color: #cbd5e1; }
-  .options-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
-  .opt-btn {
-    width: 100%; text-align: left; background: #1e293b; border: 2px solid #334155;
-    border-radius: 12px; padding: 13px 14px; color: var(--text); font-size: 16px; font-weight: 600;
-    cursor: pointer; display: flex; align-items: center; gap: 10px;
-  }
-  .opt-btn:disabled { cursor: not-allowed; opacity: 0.78; }
-  .opt-btn.correct { background: rgba(34,197,94,0.24) !important; border-color: var(--green) !important; color: #bbf7d0 !important; }
-  .opt-btn.wrong { background: rgba(239,68,68,0.24) !important; border-color: var(--red) !important; color: #fecaca !important; }
-  .opt-idx {
-    width: 26px; height: 26px; flex-shrink: 0; border-radius: 8px;
-    background: #0f172a; color: var(--muted); font-size: 13px; font-weight: 800;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .role-switcher { display: flex; gap: 6px; width: 100%; }
-  .role-pill {
-    flex: 1; padding: 7px 6px; border-radius: 9px; border: 1px solid #475569;
-    background: #0f172a; color: var(--muted); font-size: 12px; font-weight: 800; cursor: pointer;
-  }
-  .role-pill.active { background: #334155; color: #fff; border-color: #94a3b8; }
-  .overlay {
-    position: fixed; inset: 0; background: rgba(15,23,42,0.88);
-    display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 50;
-  }
-  .overlay-card {
-    background: var(--card); border: 1px solid #475569; border-radius: 20px;
-    padding: 24px 20px; max-width: 360px; width: 100%; text-align: center;
-    display: flex; flex-direction: column; gap: 14px;
-  }
-  .toast {
-    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-    background: #0f172a; border: 1px solid #475569; color: #fff; padding: 8px 16px;
-    border-radius: 999px; font-size: 13px; font-weight: 700; z-index: 60;
-    opacity: 0; pointer-events: none; transition: opacity 0.2s;
-  }
-  .toast.show { opacity: 1; }
 </style>
 </head>
 <body>
-<div class="app">
-  <!-- 1. TITLE SCREEN (No score mode selector) -->
-  <section id="screen-title" class="title-screen">
-    <h1 class="game-title">羽球心理戰</h1>
-    <div class="card" style="display:flex;flex-direction:column;gap:12px;">
-      <div class="row-wrap">
-        <input type="text" id="input-room-code" maxlength="6" placeholder="輸入 6 碼房間號碼" style="text-transform:uppercase;text-align:center;letter-spacing:3px;font-weight:800;" />
+<main class="app">
+  <section id="screen-title" class="entry" aria-labelledby="game-title">
+    <header class="entry-header"><h1 id="game-title">羽球心理戰</h1></header>
+    <div class="panel stack">
+      <div class="choice-group" role="group" aria-label="賽制">
+        <button class="choice" id="btn-mode-11" aria-pressed="true">11 分制</button>
+        <button class="choice" id="btn-mode-25" aria-pressed="false">25 分制</button>
       </div>
-      <button class="btn btn-blue btn-block" id="btn-join-room">進入房間</button>
-      <button class="btn btn-amber btn-block" id="btn-create-room">建立新房間</button>
+      <button class="btn primary" id="btn-create-room">建立房間</button>
+      <form class="stack" id="join-room-form">
+        <label class="field-label" for="input-room-code">房間號碼</label>
+        <div class="row">
+          <input id="input-room-code" type="text" maxlength="6" placeholder="6 碼房號" autocomplete="off" spellcheck="false" />
+          <button class="btn" id="btn-join-room">加入</button>
+        </div>
+        <p id="join-feedback" class="feedback" role="status"></p>
+      </form>
     </div>
   </section>
 
-  <!-- 2. LOBBY SCREEN -->
-  <section id="screen-lobby" class="hidden" style="display:flex;flex-direction:column;gap:12px;margin-top:8px;">
-    <div class="card" style="text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center;">
-      <div style="font-size:13px;color:var(--muted);font-weight:700;">房間號碼</div>
-      <div class="row-wrap" style="justify-content:center;">
-        <div class="room-badge" id="lobby-room-code">------</div>
-        <button class="btn btn-sm" id="btn-copy-room">複製</button>
+  <section id="screen-lobby" class="entry" aria-labelledby="lobby-title" hidden>
+    <header class="lobby-header">
+      <h2 id="lobby-title">房間</h2>
+      <button class="btn" id="btn-back-title">離開</button>
+    </header>
+    <div class="panel stack">
+      <div class="row">
+        <strong id="lobby-room-code" class="room-code"></strong>
+        <button class="btn" id="btn-copy-room" aria-label="複製房號">複製</button>
       </div>
-      <div style="font-size:13px;color:var(--muted);" id="lobby-target-info">賽制：11 分制</div>
+      <p class="subtle">請在同一瀏覽器的其他分頁加入。</p>
+      <p class="subtle" id="lobby-target-info"></p>
+      <div class="choice-group" role="group" aria-label="選擇身分">
+        <button class="choice" id="pick-blue" aria-pressed="false">藍方</button>
+        <button class="choice" id="pick-red" aria-pressed="false">紅方</button>
+        <button class="choice" id="pick-neutral" aria-pressed="true"></button>
+      </div>
+      <button class="btn primary" id="btn-start-match">開始比賽</button>
+      <p class="subtle" id="lobby-status" role="status"></p>
     </div>
-
-    <div class="card" style="display:flex;flex-direction:column;gap:10px;">
-      <div style="font-size:14px;font-weight:800;">選擇陣營（紅／藍各限一組）</div>
-      <div class="team-grid">
-        <div class="team-box blue" id="pick-blue">
-          <div style="font-size:20px;font-weight:900;" class="blue-txt">藍方</div>
-          <div style="font-size:12px;color:var(--muted);margin-top:4px;" id="blue-status">點擊加入</div>
-        </div>
-        <div class="team-box red" id="pick-red">
-          <div style="font-size:20px;font-weight:900;" class="red-txt">紅方</div>
-          <div style="font-size:12px;color:var(--muted);margin-top:4px;" id="red-status">點擊加入</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="card" style="display:flex;flex-direction:column;gap:10px;">
-      <div style="font-size:14px;font-weight:800;">主持人驗證 <span id="host-badge" style="color:var(--amber);font-size:12px;"></span></div>
-      <div class="row-wrap">
-        <input type="password" id="input-host-pwd" placeholder="輸入主持人密碼 (8888)" />
-        <button class="btn btn-amber btn-sm" id="btn-verify-host" style="flex:0 0 auto;padding:11px 16px;">驗證</button>
-      </div>
-      <div id="lobby-host-controls" class="hidden" style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
-        <div class="seg-group">
-          <button class="seg-btn active" id="lobby-mode-11">11分制</button>
-          <button class="seg-btn" id="lobby-mode-25">25分制</button>
-        </div>
-      </div>
-      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;margin-top:4px;">
-        <input type="checkbox" id="chk-solo-test" />
-        <span>一人分飾多角測試模式（模擬藍方／紅方／主持人）</span>
-      </label>
-    </div>
-
-    <button class="btn btn-green btn-block" id="btn-start-match">開始比賽</button>
-    <button class="btn btn-block" id="btn-back-title">返回</button>
   </section>
 
-  <!-- 3. GAME SCREEN -->
-  <section id="screen-game" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
-    <div class="topbar">
-      <div class="room-mini" id="game-room-mini">房號：------</div>
-      <div style="display:flex;gap:6px;">
-        <button class="btn btn-sm" id="btn-toggle-settings">設定</button>
-        <button class="btn btn-sm" id="btn-mute">音效：開</button>
+  <section id="screen-game" aria-label="比賽" hidden>
+    <header class="bar">
+      <div class="match-room"><strong>羽球心理戰</strong><span id="game-room-mini" class="subtle"></span></div>
+      <div class="row">
+        <button class="btn" id="btn-mute" aria-pressed="false">靜音</button>
+        <button class="btn" id="btn-toggle-settings">設定</button>
       </div>
-    </div>
-
-    <div id="settings-panel" class="host-panel hidden">
-      <div class="row-wrap" style="justify-content:space-between;">
-        <span style="font-size:13px;font-weight:700;color:var(--amber);" id="settings-role-label">觀眾 / 選手模式</span>
-        <div style="display:flex;gap:6px;">
-          <button class="btn btn-sm btn-green" id="btn-host-next">開始下一題</button>
-          <button class="btn btn-sm" id="btn-leave-game">回大廳</button>
-        </div>
-      </div>
-      <div id="settings-host-unlock" class="row-wrap">
-        <input type="password" id="input-host-pwd-game" placeholder="主持人密碼 (8888)" />
-        <button class="btn btn-amber btn-sm" id="btn-verify-host-game" style="flex:0 0 auto;">解鎖</button>
-      </div>
-    </div>
-
-    <div class="scoreboard">
-      <div class="score-side">
-        <div>
-          <div class="score-label blue-txt">藍方</div>
-          <div class="score-ctrl host-only hidden">
-            <button class="mini-adj" onclick="adjustScore('blue', -1)">-</button>
-            <button class="mini-adj" onclick="adjustScore('blue', 1)">+</button>
+    </header>
+    <div class="match-layout">
+      <div class="arena">
+        <div class="scoreboard" aria-label="比分">
+          <div class="score-side blue-txt">
+            <div><span class="score-label">藍方</span><strong class="score-num" id="score-blue">0</strong></div>
+          </div>
+          <div class="score-mid subtle">
+            <span id="target-badge"></span>
+            <span id="role-mini"></span>
+          </div>
+          <div class="score-side red-txt">
+            <div><span class="score-label">紅方</span><strong class="score-num" id="score-red">0</strong></div>
           </div>
         </div>
-        <div class="score-num blue-txt" id="score-blue">0</div>
+        <div class="arena-wrap">
+          <canvas id="court-canvas" width="960" height="540" role="img" aria-label="藍方與紅方的羽球對打動畫"></canvas>
+        </div>
       </div>
-      <div class="score-mid">
-        <div id="target-badge">11分制</div>
-        <div id="role-mini" style="margin-top:2px;font-size:11px;"></div>
+      <section class="quiz panel stack" aria-label="答題">
+        <p class="q-tag" id="q-tag" role="status"></p>
+        <h2 class="q-title" id="q-title"></h2>
+        <div class="choice-group" id="local-side-picker" role="group" aria-label="選擇代答陣營" hidden>
+          <button class="choice" id="local-pick-blue" aria-pressed="true">藍方代答</button>
+          <button class="choice" id="local-pick-red" aria-pressed="false">紅方代答</button>
+        </div>
+        <div class="options-grid" id="options-grid"></div>
+        <button class="btn primary" id="btn-inline-next" hidden>出題</button>
+      </section>
+    </div>
+  </section>
+</main>
+
+<dialog class="panel" id="settings-panel" aria-labelledby="settings-title">
+  <div class="stack">
+    <h2 id="settings-title">設定</h2>
+    <div class="stack" id="score-settings" hidden>
+      <div class="row">
+        <span class="blue-txt">藍方比分</span>
+        <div class="score-ctrl">
+          <button class="mini-adj" aria-label="藍方減一分" data-side="blue" data-delta="-1">−</button>
+          <button class="mini-adj" aria-label="藍方加一分" data-side="blue" data-delta="1">+</button>
+        </div>
       </div>
-      <div class="score-side">
-        <div class="score-num red-txt" id="score-red">0</div>
-        <div style="text-align:right;">
-          <div class="score-label red-txt">紅方</div>
-          <div class="score-ctrl host-only hidden" style="justify-content:flex-end;">
-            <button class="mini-adj" onclick="adjustScore('red', -1)">-</button>
-            <button class="mini-adj" onclick="adjustScore('red', 1)">+</button>
-          </div>
+      <div class="row">
+        <span class="red-txt">紅方比分</span>
+        <div class="score-ctrl">
+          <button class="mini-adj" aria-label="紅方減一分" data-side="red" data-delta="-1">−</button>
+          <button class="mini-adj" aria-label="紅方加一分" data-side="red" data-delta="1">+</button>
         </div>
       </div>
     </div>
-
-    <div class="arena-wrap">
-      <canvas id="court-canvas" width="960" height="540"></canvas>
-      <div class="status-pill" id="arena-status">拉吊對打中</div>
-      <div class="countdown-bar"><div class="countdown-fill" id="countdown-fill"></div></div>
-    </div>
-
-    <div class="role-switcher hidden" id="solo-role-bar">
-      <button class="role-pill active" id="role-pill-blue">藍方視角</button>
-      <button class="role-pill" id="role-pill-red">紅方視角</button>
-      <button class="role-pill" id="role-pill-host">主持人控場</button>
-    </div>
-
-    <div class="quiz-box">
-      <div class="q-text">
-        <span class="q-tag tag-wait" id="q-tag">等待發球</span>
-        <div id="q-title">等待主持人開始下一題搶答…</div>
-      </div>
-      <div class="options-grid" id="options-grid"></div>
-      <button class="btn btn-green btn-block hidden" id="btn-inline-next">開始下一題搶答</button>
-    </div>
-  </section>
-</div>
-
-<div class="overlay hidden" id="winner-overlay">
-  <div class="overlay-card">
-    <div style="font-size:14px;color:var(--muted);font-weight:700;">比賽結束</div>
-    <div style="font-size:32px;font-weight:900;" id="winner-text">藍方獲勝！</div>
-    <div style="font-size:20px;font-weight:800;" id="winner-score">11 : 7</div>
-    <button class="btn btn-green btn-block" id="btn-rematch">再戰一局</button>
-    <button class="btn btn-block" id="btn-winner-home">返回首頁</button>
+    <button class="btn" id="btn-leave-game">離開房間</button>
+    <form method="dialog"><button class="btn primary">完成</button></form>
   </div>
-</div>
+</dialog>
 
-<div class="toast" id="toast"></div>
+<dialog class="panel" id="winner-overlay" aria-labelledby="winner-text">
+  <div class="stack">
+    <h2 id="winner-text"></h2>
+    <p id="winner-score"></p>
+    <button class="btn primary" id="btn-rematch">再戰一局</button>
+    <button class="btn" id="btn-winner-home">離開房間</button>
+  </div>
+</dialog>
 
 <script>
 (() => {
-  // ===== 48 PSYCHOLOGY QUESTIONS (26 Normal + 22 Hard) =====
+  // ===== PSYCHOLOGY QUESTION BANK (26 Normal + 22 Hard = 48) =====
   const NORMAL_QS = [
     { q: "「古典制約」最著名的實驗動物是哪一種？", opts: ["狗", "老鼠", "猴子", "鴿子"], a: 0 },
     { q: "提出「操作制約」與強化概念的心理學家是？", opts: ["史金納", "佛洛伊德", "皮亞傑", "馬斯洛"], a: 0 },
@@ -362,39 +275,45 @@
     { q: "「心流（Flow）」狀態是由哪位學者提出的？", opts: ["契克森米哈賴", "塞利格曼", "卡尼曼", "特沃斯基"], a: 0 },
     { q: "「定錨效應」主要影響人們的哪種心理過程？", opts: ["判斷與估計", "視覺敏銳度", "肌肉記憶", "睡眠週期"], a: 0 }
   ];
+
   const HARD_QS = [
-    { q: "【高難度防守】卡尼曼「展望理論」指出，人們對損失的痛苦感約是同等獲得愉悅感的？", opts: ["約 2 倍", "約 0.5 倍", "完全相等", "約 10 倍"], a: 0 },
-    { q: "【高難度防守】「達克效應」中，最容易過度自信的族群是？", opts: ["能力較低者", "頂尖專家", "中等程度者", "無關能力"], a: 0 },
-    { q: "【高難度防守】在操作制約中，最能抵抗「消弱」的強化時制是？", opts: ["變動比率時制", "連續強化時制", "固定時間間隔", "固定比率時制"], a: 0 },
-    { q: "【高難度防守】「蔡加尼克效應」指出人們對哪類任務的記憶更深刻？", opts: ["未完成的任務", "已完成的任務", "最簡單的任務", "獎金最高的任務"], a: 0 },
-    { q: "【高難度防守】與「獎賞預期與動機」最密切相關的神經傳導物質是？", opts: ["多巴胺", "褪黑激素", "乙醯膽鹼", "GABA"], a: 0 },
-    { q: "【高難度防守】負責將短期記憶鞏固為長期記憶的大腦結構是？", opts: ["海馬迴", "杏仁核", "小腦", "延腦"], a: 0 },
-    { q: "【高難度防守】「基線率謬誤」是指人們常忽略？", opts: ["整體的先驗機率", "眼前的生動案例", "自己的情緒狀態", "選項排列順序"], a: 0 },
-    { q: "【高難度防守】雙歷程理論中的「系統 1」具有什麼特徵？", opts: ["快速、直覺、自動化", "緩慢、理性、耗費精力", "僅用於數學運算", "只在大腦皮層枕葉運作"], a: 0 },
-    { q: "【高難度防守】貝克「認知三元」不包含對什麼的負面看法？", opts: ["他人過去", "自我", "世界", "未來"], a: 0 },
-    { q: "【高難度防守】「史楚普效應」主要反映大腦在什麼上的干擾？", opts: ["自動化閱讀與顏色命名", "聽覺與視覺同步", "長期與短期記憶", "左眼與右眼視差"], a: 0 },
-    { q: "【高難度防守】依附理論中，離開時哭鬧、回來時卻推開的反應屬於？", opts: ["焦慮-矛盾型依附", "安全型依附", "逃避型依附", "混亂型依附"], a: 0 },
-    { q: "【高難度防守】「過度合理化效應」是指給予外在獎勵後，內在動機通常會？", opts: ["下降", "倍增", "永久固定", "轉為恐懼"], a: 0 },
-    { q: "【高難度防守】維高斯基「近側發展區」是指學習者？", opts: ["獨立表現與協助表現間的差距", "生理年齡與心理年齡差", "智商測驗標準誤", "遺忘臨界點"], a: 0 },
-    { q: "【高難度防守】負責「語言理解」的大腦區域通常是？", opts: ["威尼克區", "布洛卡區", "海馬迴", "視丘"], a: 0 },
-    { q: "【高難度防守】「序位效應」中的「近時效應」主要提取自？", opts: ["短期/工作記憶", "感覺登記器", "程序性記憶", "潛意識"], a: 0 },
-    { q: "【高難度防守】「心理抗拒理論」指出自由受限時，人們往往會？", opts: ["更想去做被禁止的事", "立刻完全順從", "失去所有情緒反應", "忘記原本目標"], a: 0 },
-    { q: "【高難度防守】「詹姆士-朗格理論」認為情緒順序是？", opts: ["生理反應先於情緒體驗", "情緒體驗先於生理反應", "兩者同時獨立發生", "認知評估決定一切"], a: 0 },
-    { q: "【高難度防守】「團體迷思」最容易在哪種群體發生？", opts: ["高度凝聚且缺乏異議", "彼此互不信任", "成員各自獨立投票", "領導者完全不表態"], a: 0 },
-    { q: "【高難度防守】「錯覺相關」是指容易把兩件什麼事物誤認有因果？", opts: ["罕見或顯著但無關的事", "每天發生的例行公事", "高度負相關的數據", "完全相同的事件"], a: 0 },
-    { q: "【高難度防守】「錯誤記憶」研究的代表學者是？", opts: ["羅芙托斯", "米勒", "斯佩里", "托爾曼"], a: 0 },
-    { q: "【高難度防守】訊號偵測論中，無訊號卻誤報稱為？", opts: ["假警報", "漏報", "擊中", "正確拒絕"], a: 0 },
-    { q: "【高難度防守】「韋伯定律」描述人類感官的哪個特性？", opts: ["最小可覺差與原刺激成比例", "聲音越響反應越慢", "光線越暗色覺越強", "痛覺適應最快"], a: 0 }
+    { q: "卡尼曼「展望理論」指出，人們對損失的痛苦感約是同等獲得愉悅感的？", opts: ["約 2 倍", "約 0.5 倍", "完全相等", "約 10 倍"], a: 0 },
+    { q: "「達克效應（Dunning-Kruger）」中，最容易過度自信的族群是？", opts: ["能力較低者", "頂尖專家", "中等程度者", "無關能力"], a: 0 },
+    { q: "在操作制約中，最能抵抗「消弱（Extinction）」的強化時制是？", opts: ["變動比率時制", "連續強化時制", "固定時間間隔", "固定比率時制"], a: 0 },
+    { q: "「蔡加尼克效應」指出人們對哪類任務的記憶更深刻？", opts: ["未完成的任務", "已完成的任務", "最簡單的任務", "獎金最高的任務"], a: 0 },
+    { q: "神經傳導物質中，與「獎賞預期與動機」最密切相關的是？", opts: ["多巴胺", "褪黑激素", "乙醯膽鹼", "GABA"], a: 0 },
+    { q: "大腦中負責將短期記憶鞏固為長期記憶的關鍵結構是？", opts: ["海馬迴", "杏仁核", "小腦", "延腦"], a: 0 },
+    { q: "「基線率謬誤（Base Rate Fallacy）」是指人們常忽略？", opts: ["整體的先驗機率", "眼前的生動案例", "自己的情緒狀態", "選項的排列順序"], a: 0 },
+    { q: "雙歷程理論中的「系統 1（System 1）」具有什麼特徵？", opts: ["快速、直覺、自動化", "緩慢、理性、耗費精力", "僅用於數學運算", "只在大腦皮層枕葉運作"], a: 0 },
+    { q: "貝克（Aaron Beck）的「認知三元」不包含對什麼的負面看法？", opts: ["他人過去", "自我", "世界", "未來"], a: 0 },
+    { q: "「史楚普效應（Stroop Effect）」主要反映大腦在什麼上的干擾？", opts: ["自動化閱讀與顏色命名", "聽覺與視覺同步", "長期與短期記憶", "左眼與右眼視差"], a: 0 },
+    { q: "依附理論中，母親離開時哭鬧、回來時卻推開的抗拒反應屬於？", opts: ["焦慮-矛盾型依附", "安全型依附", "逃避型依附", "混亂型依附"], a: 0 },
+    { q: "「過度合理化效應」是指給予外在獎勵後，原本的內在動機通常會？", opts: ["下降", "倍增", "永久固定", "轉為恐懼"], a: 0 },
+    { q: "維高斯基的「近側發展區（ZPD）」是指學習者？", opts: ["獨立表現與協助表現間的差距", "生理年齡與心理年齡差", "智商測驗的標準誤", "長期記憶遺忘的臨界點"], a: 0 },
+    { q: "負責「語言理解」的大腦區域通常是？", opts: ["威尼克區（Wernicke's）", "布洛卡區（Broca's）", "海馬迴", "視丘"], a: 0 },
+    { q: "「序位效應」中的「近時效應」主要是從哪裡提取資訊？", opts: ["短期/工作記憶", "感覺登記器", "程序性記憶", "潛意識"], a: 0 },
+    { q: "「心理抗拒理論」指出當自由受限時，人們往往會？", opts: ["更想去做被禁止的事", "立刻完全順從", "失去所有情緒反應", "忘記原本的目標"], a: 0 },
+    { q: "情緒理論中，「詹姆士-朗格理論」認為順序是？", opts: ["生理反應先於情緒體驗", "情緒體驗先於生理反應", "兩者同時獨立發生", "認知評估決定一切"], a: 0 },
+    { q: "「團體迷思（Groupthink）」最容易在哪種群體中發生？", opts: ["高度凝聚且缺乏異議", "彼此互不信任", "成員各自獨立投票", "領導者完全不表態"], a: 0 },
+    { q: "「錯覺相關」是指人們容易把兩件什麼樣的事物誤認有因果？", opts: ["罕見或顯著但無關的事", "每天發生的例行公事", "數據高度負相關的事", "完全相同的事件"], a: 0 },
+    { q: "「錯誤記憶」研究（如汽車相撞措辭實驗）的代表學者是？", opts: ["羅芙托斯（Loftus）", "米勒（Miller）", "斯佩里（Sperry）", "托爾曼（Tolman）"], a: 0 },
+    { q: "在訊號偵測論中，實際「沒有訊號」卻誤報「有訊號」稱為？", opts: ["假警報（False Alarm）", "漏報（Miss）", "擊中（Hit）", "正確拒絕（Correct Rejection）"], a: 0 },
+    { q: "「韋伯定律」描述的是人類感官的哪個特性？", opts: ["最小可覺差與原刺激成比例", "聲音越響反應越慢", "光線越暗色覺越強", "痛覺適應速度最快"], a: 0 }
   ];
 
-  // ===== AUDIO =====
-  let audioCtx = null, muted = false;
+  // ===== AUDIO (Web Audio API) =====
+  let audioCtx = null;
+  let muted = false;
+  function ensureAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
   function playTone(freq, dur, type = 'sine', vol = 0.14, endFreq = null) {
     if (muted) return;
     try {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      ensureAudio();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
       if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + dur);
@@ -406,38 +325,38 @@
   }
   const sfx = {
     hit: () => playTone(520, 0.07, 'triangle', 0.12, 240),
-    smash: () => { playTone(210, 0.22, 'sawtooth', 0.2, 55); playTone(920, 0.1, 'square', 0.08, 200); },
-    whiff: () => playTone(360, 0.24, 'sine', 0.12, 110),
-    fail: () => playTone(160, 0.3, 'sawtooth', 0.16, 65),
-    save: () => { playTone(440, 0.08, 'triangle', 0.12); setTimeout(() => playTone(740, 0.14, 'triangle', 0.12), 70); }
+    smash: () => { playTone(220, 0.18, 'sawtooth', 0.18, 60); playTone(880, 0.09, 'square', 0.08, 220); },
+    whiff: () => playTone(380, 0.22, 'sine', 0.12, 120),
+    save: () => { playTone(440, 0.08, 'triangle', 0.12); setTimeout(() => playTone(720, 0.14, 'triangle', 0.12), 70); }
   };
 
-  // ===== STATE =====
-  const HOST_PWD = '8888';
+
+  const $ = id => document.getElementById(id);
+  const teamName = side => side === 'blue' ? '藍方' : '紅方';
+  const pageId = crypto.getRandomValues(new Uint32Array(2)).join('-');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const state = {
-    clientId: 'p_' + Math.random().toString(36).slice(2, 10),
     roomCode: '',
+    isHost: false,
+    connected: false,
+    started: false,
     targetScore: 11,
     myRole: null,
-    isHost: false,
-    soloTest: false,
-    soloRole: 'blue', // 'blue' | 'red' | 'host'
-    slots: { blue: null, red: null },
+    localSide: 'blue',
     score: { blue: 0, red: 0 },
-    phase: 'idle', // 'idle' | 'buzz' | 'defense' | 'revealed' | 'gameover'
+    phase: 'idle',
+    round: 0,
     currentQ: null,
-    attacker: null,
     defender: null,
-    attackerAnswerSec: 0,
-    buzzStartTs: 0,
-    defenseLimitSec: 0,
-    defenseRemainSec: 0,
     selectedIdx: null,
+    lastEvent: '',
     usedNormal: [],
-    usedHard: [],
-    nextServer: 'blue'
+    usedHard: []
   };
+  let selectedTarget = 11;
   let channel = null;
+  let joinTimer;
+  let waitingForEntry = false;
 
   function shuffle(arr) {
     const a = arr.slice();
@@ -450,7 +369,11 @@
   function prepareQuestion(raw) {
     const mapped = raw.opts.map((text, idx) => ({ text, correct: idx === raw.a }));
     const sh = shuffle(mapped);
-    return { q: raw.q, opts: sh.map(o => o.text), a: sh.findIndex(o => o.correct) };
+    return {
+      q: raw.q,
+      opts: sh.map(o => o.text),
+      a: sh.findIndex(o => o.correct)
+    };
   }
   function pickQuestion(isHard) {
     const pool = isHard ? HARD_QS : NORMAL_QS;
@@ -461,660 +384,827 @@
     used.push(idx);
     return prepareQuestion(pool[idx]);
   }
-  function showToast(msg) {
-    const el = document.getElementById('toast');
-    el.textContent = msg; el.classList.add('show');
-    clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 1800);
+
+
+  function send(message) {
+    channel?.postMessage(message);
   }
-  function genRoomCode() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let s = '';
-    for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
-    return s;
-  }
-  let remoteView=false;
-  function openChannel(code) {
-    remoteView=false;
-    if (channel) channel.close();
-    try {
-      channel = new BroadcastChannel('badminton_psych_' + code);
-      channel.onmessage = (ev) => {
-        const msg=ev.data;
-        if(msg?.type==='ANSWER' && state.isHost && ['blue','red'].includes(msg.actor) &&
-           state.slots[msg.actor]===msg.client && state.currentQ?.q===msg.q) handleOptionClick(msg.idx,msg.actor);
-        if(msg?.type==='COURT' && !state.isHost && !state.soloTest) {
-          remoteView=true;Object.assign(rally,msg.rally);Object.assign(players,msg.players);
-          state.defenseRemainSec=msg.remaining;countdown();return;
-        }
-        if (!ev.data || ev.data.type !== 'SYNC') return;
-        const d = ev.data.payload;
-        Object.assign(state, {
-          targetScore: d.targetScore,
-          slots: d.slots || state.slots,
-          score: d.score,
-          phase: d.phase,
-          currentQ: d.currentQ,
-          attacker: d.attacker,
-          defender: d.defender,
-          attackerAnswerSec: d.attackerAnswerSec || 0,
-          defenseLimitSec: d.defenseLimitSec || 0,
-          defenseRemainSec: d.defenseRemainSec || 0,
-          selectedIdx: d.selectedIdx,
-          nextServer: d.nextServer || 'blue'
-        });
-        updateLobbyUI();
-        if (d.screen === 'game') showScreen('game');
-        renderGameUI();
-      };
-    } catch (e) {}
-  }
-  function broadcastState(screen = 'game') {
-    if (!channel) return;
-    channel.postMessage({
-      type: 'SYNC',
-      payload: {
-        screen,
+
+  function broadcastMatch(animTrigger = null, recipient = null) {
+    const currentQ = state.currentQ && { ...state.currentQ };
+    if (currentQ && state.selectedIdx === null) delete currentQ.a;
+    send({
+      type: 'MATCH',
+      recipient,
+      animTrigger,
+      match: {
+        started: state.started,
         targetScore: state.targetScore,
-        slots: state.slots,
         score: state.score,
         phase: state.phase,
-        currentQ: state.currentQ,
-        attacker: state.attacker,
+        round: state.round,
+        currentQ,
         defender: state.defender,
-        attackerAnswerSec: state.attackerAnswerSec,
-        defenseLimitSec: state.defenseLimitSec,
-        defenseRemainSec: state.defenseRemainSec,
         selectedIdx: state.selectedIdx,
-        nextServer: state.nextServer
+        lastEvent: state.lastEvent
       }
     });
   }
-  function showScreen(name) {
-    document.getElementById('screen-title').classList.toggle('hidden', name !== 'title');
-    document.getElementById('screen-lobby').classList.toggle('hidden', name !== 'lobby');
-    document.getElementById('screen-game').classList.toggle('hidden', name !== 'game');
-    if (name === 'game') renderGameUI();
-  }
 
-  // ===== LOBBY & ROLE WIRING =====
-  function enterLobby(code) {
-    state.roomCode = code.toUpperCase();
-    openChannel(state.roomCode);
-    document.getElementById('lobby-room-code').textContent = state.roomCode;
-    document.getElementById('game-room-mini').textContent = '房號：' + state.roomCode;
-    updateLobbyUI();
-    showScreen('lobby');
-  }
-  document.getElementById('btn-create-room').onclick = () => enterLobby(genRoomCode());
-  document.getElementById('btn-join-room').onclick = () => {
-    const code = document.getElementById('input-room-code').value.trim().toUpperCase();
-    if (!code) { showToast('請輸入房間號碼'); return; }
-    enterLobby(code);
-  };
-  document.getElementById('btn-copy-room').onclick = () => {
-    navigator.clipboard?.writeText(state.roomCode).then(() => showToast('已複製房號')).catch(() => {});
-  };
-  function pickTeam(side) {
-    if (!state.soloTest && state.slots[side] && state.slots[side] !== state.clientId) {
-      showToast((side === 'blue' ? '藍方' : '紅方') + '已滿，無法加入');
+  function onRoomMessage({ data }) {
+    if (state.isHost) {
+      if (data.type === 'JOIN') broadcastMatch(null, data.sender);
+      if (data.type === 'ANSWER') handleAnswer(data.index, data.side, data.round);
       return;
     }
-    if (state.myRole && state.slots[state.myRole] === state.clientId) state.slots[state.myRole] = null;
-    state.slots[side] = state.clientId;
-    state.myRole = side;
-    state.soloRole = side;
-    updateLobbyUI();
-    broadcastState('lobby');
-  }
-  document.getElementById('pick-blue').onclick = () => pickTeam('blue');
-  document.getElementById('pick-red').onclick = () => pickTeam('red');
 
-  document.getElementById('chk-solo-test').onchange = (e) => {
-    state.soloTest = e.target.checked;
-    if (state.soloTest) {
-      state.slots = { blue: 'solo_blue', red: 'solo_red' };
-      state.isHost = true;
-      state.myRole = 'blue';
-      state.soloRole = 'blue';
-    } else {
-      state.slots = { blue: null, red: null };
-      state.myRole = null;
+    if (data.type === 'CLOSED' && state.connected) {
+      leaveRoom('房主已離開房間。', false);
+      return;
     }
-    updateLobbyUI();
-  };
 
-  function tryVerifyHost(id) {
-    if (document.getElementById(id).value.trim() === HOST_PWD) {
-      state.isHost = true;
-      showToast('已解鎖主持人權限！');
-      updateLobbyUI(); renderGameUI();
-    } else {
-      showToast('密碼錯誤（預設 8888）');
+    if (data.type !== 'MATCH' || (data.recipient && data.recipient !== pageId)) return;
+    if (!state.connected && data.recipient !== pageId) return;
+    const joining = !state.connected;
+    if (data.match.started && (!state.started || state.phase === 'gameover' && data.match.phase === 'idle')) {
+      resetRally();
+    }
+    clearTimeout(joinTimer);
+    state.connected = true;
+    Object.assign(state, data.match);
+    if (joining) waitingForEntry = state.started;
+    renderLobby();
+    if (state.started && !waitingForEntry) {
+      if ($('screen-game').hidden) showScreen('game');
+      else renderGameUI();
+      if (data.animTrigger) triggerAnim(data.animTrigger.type, data.animTrigger.side);
     }
   }
-  document.getElementById('btn-verify-host').onclick = () => tryVerifyHost('input-host-pwd');
-  document.getElementById('btn-verify-host-game').onclick = () => tryVerifyHost('input-host-pwd-game');
-  document.getElementById('lobby-mode-11').onclick = () => { if (!state.isHost) return; state.targetScore = 11; updateLobbyUI(); broadcastState('lobby'); };
-  document.getElementById('lobby-mode-25').onclick = () => { if (!state.isHost) return; state.targetScore = 25; updateLobbyUI(); broadcastState('lobby'); };
 
-  function updateLobbyUI() {
-    document.getElementById('lobby-target-info').textContent = `賽制：${state.targetScore} 分制`;
-    const bTaken = !!state.slots.blue && state.slots.blue !== state.clientId && !state.soloTest;
-    const rTaken = !!state.slots.red && state.slots.red !== state.clientId && !state.soloTest;
-    document.getElementById('pick-blue').classList.toggle('selected', state.myRole === 'blue' || state.soloTest);
-    document.getElementById('pick-red').classList.toggle('selected', state.myRole === 'red' || state.soloTest);
-    document.getElementById('blue-status').textContent = state.soloTest ? '測試模擬中' : (state.slots.blue === state.clientId ? '已選擇（你）' : (bTaken ? '已滿' : '點擊加入'));
-    document.getElementById('red-status').textContent = state.soloTest ? '測試模擬中' : (state.slots.red === state.clientId ? '已選擇（你）' : (rTaken ? '已滿' : '點擊加入'));
-    document.getElementById('host-badge').textContent = state.isHost ? '（已解鎖主持人）' : '';
-    document.getElementById('lobby-host-controls').classList.toggle('hidden', !state.isHost);
-    document.getElementById('lobby-mode-11').classList.toggle('active', state.targetScore === 11);
-    document.getElementById('lobby-mode-25').classList.toggle('active', state.targetScore === 25);
-
-    const bothReady = !!state.slots.blue && !!state.slots.red;
-    const startBtn = document.getElementById('btn-start-match');
-    startBtn.disabled = !(state.isHost && bothReady);
-    startBtn.textContent = !state.isHost ? '等待主持人開始' : (!bothReady ? '需藍方、紅方各一組才可開始' : '開始比賽');
-  }
-
-  document.getElementById('btn-start-match').onclick = () => {
-    remoteView=false;
-    if (!state.isHost || !state.slots.blue || !state.slots.red) return;
-    state.score = { blue: 0, red: 0 };
-    state.phase = 'idle';
-    state.currentQ = null;
-    state.selectedIdx = null;
-    resetRallyToServe('blue');
-    showScreen('game');
-    broadcastState('game');
-  };
-  document.getElementById('btn-back-title').onclick = () => showScreen('title');
-
-  // Solo role switcher pills
-  ['blue', 'red', 'host'].forEach(r => {
-    document.getElementById('role-pill-' + r).onclick = () => {
-      state.soloRole = r;
-      document.querySelectorAll('.role-pill').forEach(el => el.classList.remove('active'));
-      document.getElementById('role-pill-' + r).classList.add('active');
+  function showScreen(name) {
+    for (const screen of ['title', 'lobby', 'game']) $('screen-' + screen).hidden = screen !== name;
+    if (name === 'game') {
       renderGameUI();
+      draw();
+    }
+  }
+
+  function enterRoom(code, isHost) {
+    if (typeof BroadcastChannel !== 'function' && !isHost) {
+      $('join-feedback').textContent = '此瀏覽器無法同步分頁，請改為建立房間。';
+      return;
+    }
+
+    state.roomCode = code;
+    state.isHost = isHost;
+    state.connected = isHost;
+    state.targetScore = selectedTarget;
+    state.usedNormal = [];
+    state.usedHard = [];
+    state.localSide = 'blue';
+    $('local-pick-blue').setAttribute('aria-pressed', true);
+    $('local-pick-red').setAttribute('aria-pressed', false);
+    if (typeof BroadcastChannel === 'function') {
+      channel = new BroadcastChannel('badminton_psych_' + code);
+      channel.onmessage = onRoomMessage;
+    }
+    $('lobby-room-code').textContent = code;
+    $('btn-copy-room').textContent = '複製';
+    $('game-room-mini').textContent = code;
+    $('join-feedback').textContent = '';
+    renderLobby();
+    showScreen('lobby');
+    $('btn-back-title').focus();
+    if (isHost) return;
+    send({ type: 'JOIN', sender: pageId });
+    joinTimer = setTimeout(() => leaveRoom('找不到房間。請確認房號與房主分頁。'), 2500);
+  }
+
+  function leaveRoom(message = '', notify = true) {
+    if (notify && state.isHost) send({ type: 'CLOSED' });
+    channel?.close();
+    channel = null;
+    clearTimeout(joinTimer);
+    waitingForEntry = false;
+    Object.assign(state, { isHost: false, connected: false, started: false, myRole: null, roomCode: '' });
+    $('settings-panel').close();
+    $('winner-overlay').close();
+    showScreen('title');
+    $('join-feedback').textContent = message;
+    if (message) $('input-room-code').focus();
+    else $('btn-create-room').focus();
+  }
+
+  for (const target of [11, 25]) {
+    $('btn-mode-' + target).onclick = () => {
+      selectedTarget = target;
+      for (const mode of [11, 25]) $('btn-mode-' + mode).setAttribute('aria-pressed', mode === target);
+    };
+  }
+
+  $('btn-create-room').onclick = () => {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const code = Array.from(crypto.getRandomValues(new Uint8Array(6)), byte =>
+      alphabet[byte % alphabet.length]).join('');
+    enterRoom(code, true);
+  };
+  $('join-room-form').onsubmit = event => {
+    event.preventDefault();
+    const input = $('input-room-code');
+    const code = input.value.trim().toUpperCase();
+    if (!/^[A-Z2-9]{6}$/.test(code)) {
+      $('join-feedback').textContent = '請輸入 6 碼房號。';
+      input.focus();
+      return;
+    }
+    enterRoom(code, false);
+  };
+  $('btn-copy-room').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(state.roomCode);
+      $('btn-copy-room').textContent = '已複製';
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents($('lobby-room-code'));
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      $('btn-copy-room').textContent = '請手動複製';
+    }
+  };
+  $('btn-back-title').onclick = () => leaveRoom();
+  $('btn-leave-game').onclick = () => leaveRoom();
+  $('btn-winner-home').onclick = () => leaveRoom();
+  window.addEventListener('pagehide', () => {
+    if (state.isHost) send({ type: 'CLOSED' });
+    channel?.close();
+    channel = null;
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && state.roomCode) leaveRoom('', false);
+  });
+
+  for (const [id, role] of [['pick-blue', 'blue'], ['pick-red', 'red'], ['pick-neutral', null]]) {
+    $(id).onclick = () => {
+      state.myRole = role;
+      renderLobby();
+    };
+  }
+
+  function renderLobby() {
+    $('lobby-target-info').textContent = state.connected ? `${state.targetScore} 分制` : '';
+    $('pick-blue').setAttribute('aria-pressed', state.myRole === 'blue');
+    $('pick-red').setAttribute('aria-pressed', state.myRole === 'red');
+    $('pick-neutral').setAttribute('aria-pressed', state.myRole === null);
+    $('pick-neutral').textContent = state.isHost ? '雙方代答' : '觀戰';
+    $('btn-start-match').hidden = !state.isHost && !state.started;
+    $('btn-start-match').textContent = state.isHost ? '開始比賽' : '進入比賽';
+    $('lobby-status').textContent = !state.connected ? '正在尋找房間…' :
+      !state.isHost && !state.started ? '等待房主開賽' : '';
+    $('lobby-status').hidden = !$('lobby-status').textContent;
+  }
+
+  function startMatch() {
+    Object.assign(state, {
+      started: true,
+      score: { blue: 0, red: 0 },
+      phase: 'idle',
+      currentQ: null,
+      selectedIdx: null,
+      defender: null,
+      lastEvent: ''
+    });
+    resetRally();
+    showScreen('game');
+    $('btn-inline-next').focus();
+    broadcastMatch();
+  }
+
+  $('btn-start-match').onclick = () => {
+    if (state.isHost) startMatch();
+    else if (state.started) {
+      waitingForEntry = false;
+      showScreen('game');
+    }
+  };
+  $('btn-rematch').onclick = () => { if (state.isHost) startMatch(); };
+  $('winner-overlay').addEventListener('cancel', event => event.preventDefault());
+  $('btn-toggle-settings').onclick = () => $('settings-panel').showModal();
+  $('btn-mute').onclick = () => {
+    muted = !muted;
+    $('btn-mute').setAttribute('aria-pressed', muted);
+    $('btn-mute').textContent = muted ? '取消靜音' : '靜音';
+  };
+
+  for (const side of ['blue', 'red']) {
+    $('local-pick-' + side).onclick = () => {
+      state.localSide = side;
+      $('local-pick-blue').setAttribute('aria-pressed', side === 'blue');
+      $('local-pick-red').setAttribute('aria-pressed', side === 'red');
+    };
+  }
+
+  document.querySelectorAll('.mini-adj').forEach(button => {
+    button.onclick = () => {
+      if (!state.isHost || state.phase === 'gameover') return;
+      const { side, delta } = button.dataset;
+      state.score[side] = Math.max(0, state.score[side] + Number(delta));
+      checkWin();
+      renderGameUI();
+      broadcastMatch();
     };
   });
 
-  // ===== GAME CONTROLS =====
-  document.getElementById('btn-toggle-settings').onclick = () => document.getElementById('settings-panel').classList.toggle('hidden');
-  document.getElementById('btn-mute').onclick = (e) => { muted = !muted; e.target.textContent = muted ? '音效：關' : '音效：開'; };
-  document.getElementById('btn-leave-game').onclick = () => { document.getElementById('settings-panel').classList.add('hidden'); showScreen('lobby'); };
-  document.getElementById('btn-host-next').onclick = startNextQuestion;
-  document.getElementById('btn-inline-next').onclick = startNextQuestion;
-
-  window.adjustScore = function(side, delta) {
-    if (!state.isHost) return;
-    state.score[side] = Math.max(0, state.score[side] + delta);
-    checkWin(); broadcastState('game'); renderGameUI();
-  };
   function checkWin() {
-    const t = state.targetScore, b = state.score.blue, r = state.score.red;
-    if ((b >= t || r >= t) && Math.abs(b - r) >= 2) {
-      state.phase = 'gameover';
-      document.getElementById('winner-text').textContent = b > r ? '藍方獲勝！' : '紅方獲勝！';
-      document.getElementById('winner-text').style.color = b > r ? '#60a5fa' : '#f87171';
-      document.getElementById('winner-score').textContent = `${b} : ${r}`;
-      document.getElementById('winner-overlay').classList.remove('hidden');
-    }
-  }
-  document.getElementById('btn-rematch').onclick = () => {
-    document.getElementById('winner-overlay').classList.add('hidden');
-    state.score = { blue: 0, red: 0 }; state.phase = 'idle'; state.currentQ = null;
-    resetRallyToServe('blue'); renderGameUI(); broadcastState('game');
-  };
-  document.getElementById('btn-winner-home').onclick = () => {
-    document.getElementById('winner-overlay').classList.add('hidden'); showScreen('title');
-  };
-
-  function currentActorSide() {
-    if (state.soloTest) return state.soloRole === 'host' ? null : state.soloRole;
-    return state.myRole;
-  }
-  function canHostControl() {
-    return state.isHost && (!state.soloTest || state.soloRole === 'host');
+    const { blue, red } = state.score;
+    if (Math.max(blue, red) >= state.targetScore && Math.abs(blue - red) >= 2) state.phase = 'gameover';
   }
 
-  function startNextQuestion() {
-    if (state.phase !== 'idle') return;
-    state.currentQ = pickQuestion(false);
-    state.phase = 'buzz';
-    state.attacker = null;
-    state.defender = null;
-    state.selectedIdx = null;
-    state.buzzStartTs = performance.now();
-    state.defenseRemainSec = 0;
-    rally.mode = 'buzz';
+  $('btn-inline-next').onclick = () => {
+    if (!state.isHost || !['idle', 'revealed'].includes(state.phase)) return;
+    Object.assign(state, {
+      currentQ: pickQuestion(false),
+      phase: 'buzz',
+      round: state.round + 1,
+      selectedIdx: null,
+      defender: null,
+      lastEvent: ''
+    });
     sfx.hit();
-    renderGameUI(); broadcastState('game');
+    renderGameUI();
+    $('options-grid').firstElementChild?.focus();
+    broadcastMatch();
+  };
+
+  function canAnswer() {
+    if (state.phase !== 'buzz' && state.phase !== 'defense') return false;
+    if (state.isHost && state.myRole === null) return true;
+    return state.myRole !== null && (state.phase === 'buzz' || state.myRole === state.defender);
   }
 
-  function handleOptionClick(idx, actor = currentActorSide()) {
-    if (!state.currentQ) return;
-    if (!state.isHost && channel && !state.soloTest && actor) {
-      channel.postMessage({type:'ANSWER', actor, idx, q:state.currentQ.q, client:state.clientId});
-      return;
-    }
-    if (rally.pendingAction || rally.result) return;
-    if (!actor) { showToast('請切換至藍方或紅方作答'); return; }
-
-    if (state.phase === 'buzz') {
-      // Queue strike/whiff when shuttlecock arrives at attacker's racket (NO instant jump!)
-      const elapsedSec = Math.max(0.2, (performance.now() - state.buzzStartTs) / 1000);
-      const isCorrect = idx === state.currentQ.a;
-      rally.pendingAction = {
-        side: actor,
-        type: isCorrect ? 'smash' : 'whiff',
-        questionIdx: idx,
-        elapsedSec
-      };
-      document.querySelectorAll('.opt-btn').forEach(b => b.disabled=true);
-      showToast('已搶答！等待球飛抵拍面…');
-    } else if (state.phase === 'defense') {
-      if (actor !== state.defender) { showToast('僅防守方可作答'); return; }
-      resolveDefense(idx);
+  function submitAnswer(index) {
+    if (!canAnswer()) return;
+    const side = state.myRole ?? (state.phase === 'defense' ? state.defender : state.localSide);
+    if (state.isHost) handleAnswer(index, side, state.round);
+    else {
+      $('options-grid').querySelectorAll('button').forEach(button => { button.disabled = true; });
+      send({ type: 'ANSWER', index, side, round: state.round });
     }
   }
 
-  function resolveDefense(idx) {
-    rally.result = idx === state.currentQ.a ? 'save' : 'miss';
-    state.selectedIdx = idx;
-    rally.slowMoActive = false;
-    state.phase = 'contact';
-    renderGameUI(); broadcastState();
-  }
+  function handleAnswer(index, side, round) {
+    if (round !== state.round || !['blue', 'red'].includes(side) ||
+        !state.currentQ || !Number.isInteger(index) || index < 0 || index >= state.currentQ.opts.length) return;
+    const defending = state.phase === 'defense';
+    if (defending ? state.defender !== side : state.phase !== 'buzz') return;
 
-  function triggerBlockFail(defenderSide, attackerSide, wrongIdx = null) {
-    state.phase = 'revealed';
-    state.selectedIdx = wrongIdx;
-    state.defenseRemainSec = 0;
-    state.score[attackerSide] += 1;
-    state.nextServer = attackerSide;
-    sfx.fail();
-    showToast(`擋球失敗！${attackerSide === 'blue' ? '藍方' : '紅方'} +1 分`);
-    checkWin(); renderGameUI(); broadcastState('game');
+    const opponent = side === 'blue' ? 'red' : 'blue';
+    let type;
+    if (index !== state.currentQ.a) {
+      type = 'whiff';
+      state.phase = 'revealed';
+      state.selectedIdx = index;
+      state.score[opponent]++;
+      state.lastEvent = `${teamName(opponent)}得 1 分`;
+      checkWin();
+    } else if (defending) {
+      type = 'save';
+      state.phase = 'idle';
+      state.currentQ = null;
+      state.lastEvent = `${teamName(side)}救球成功`;
+    } else {
+      type = 'smash';
+      state.phase = 'defense';
+      state.defender = opponent;
+      state.currentQ = pickQuestion(true);
+      state.round++;
+    }
+
+    const animTrigger = { type, side };
+    triggerAnim(type, side);
+    renderGameUI();
+    broadcastMatch(animTrigger);
   }
 
   function renderGameUI() {
-    document.getElementById('score-blue').textContent = state.score.blue;
-    document.getElementById('score-red').textContent = state.score.red;
-    document.getElementById('target-badge').textContent = `${state.targetScore}分制`;
-    document.getElementById('role-mini').textContent = state.soloTest ? `測試:${state.soloRole}` : (state.isHost ? '主持人' : (state.myRole || '觀戰'));
-    document.querySelectorAll('.host-only').forEach(el => el.classList.toggle('hidden', !state.isHost));
-    document.getElementById('solo-role-bar').classList.toggle('hidden', !state.soloTest);
-    document.getElementById('settings-role-label').textContent = state.isHost ? '主持人已解鎖' : '尚未解鎖主持人';
-    document.getElementById('settings-host-unlock').classList.toggle('hidden', state.isHost);
+    $('score-blue').textContent = state.score.blue;
+    $('score-red').textContent = state.score.red;
+    $('target-badge').textContent = `${state.targetScore} 分制`;
+    $('role-mini').textContent = state.myRole ? `你是${teamName(state.myRole)}` : state.isHost ? '房主' : '觀戰';
+    $('score-settings').hidden = !state.isHost || state.phase === 'gameover';
+    $('local-side-picker').hidden = !(state.isHost && state.myRole === null && state.phase === 'buzz');
+    const idle = state.phase === 'idle';
+    const revealed = state.phase === 'revealed' || (state.phase === 'gameover' && state.selectedIdx !== null);
+    const asking = state.phase === 'buzz' || state.phase === 'defense';
+    const canPlay = canAnswer();
+    const grid = $('options-grid');
+    const nextBtn = $('btn-inline-next');
+    nextBtn.hidden = !state.isHost || !(idle || state.phase === 'revealed');
+    nextBtn.textContent = idle && !state.lastEvent ? '出題' : '下一題';
+    const labels = {
+      idle: state.lastEvent || (state.isHost ? '' : '等待房主出題'),
+      buzz: '搶答',
+      defense: `${teamName(state.defender)}防守`,
+      revealed: state.lastEvent,
+      gameover: ''
+    };
+    const status = labels[state.phase];
+    if ($('q-tag').textContent !== status) $('q-tag').textContent = status;
+    $('q-tag').hidden = !status;
+    $('q-title').textContent = state.currentQ && (asking || revealed) ? state.currentQ.q : '';
+    rally.mode = asking ? 'buzz' : 'idle';
 
-    const pill = document.getElementById('arena-status');
-    const qTag = document.getElementById('q-tag');
-    const qTitle = document.getElementById('q-title');
-    const grid = document.getElementById('options-grid');
-    const nextBtn = document.getElementById('btn-inline-next');
-    grid.innerHTML = '';
-
-    if (state.phase === 'idle') {
-      pill.textContent = rally.intervalTimer > 0 ? `落地間隔…準備由 ${state.nextServer === 'blue' ? '藍方' : '紅方'} 發球` : '全場拉吊中（網前 ↔ 底線）';
-      qTag.className = 'q-tag tag-wait'; qTag.textContent = '等待發球';
-      qTitle.textContent = '等待主持人開始下一題搶答…';
-      nextBtn.classList.toggle('hidden', !(canHostControl() || state.soloTest));
-    } else if (state.phase === 'buzz') {
-      pill.textContent = '搶答進行中';
-      qTag.className = 'q-tag tag-normal'; qTag.textContent = '搶答題';
-      qTitle.textContent = state.currentQ.q;
-      nextBtn.classList.add('hidden');
-    } else if (state.phase === 'defense') {
-      const dName = state.defender === 'blue' ? '藍方' : '紅方';
-      pill.textContent = `${dName} 防守倒數 ${state.defenseRemainSec.toFixed(1)}s（含攻方耗時）`;
-      qTag.className = 'q-tag tag-hard'; qTag.textContent = `高難度防守（${dName}）`;
-      qTitle.textContent = state.currentQ.q;
-      nextBtn.classList.add('hidden');
-    } else if (state.phase === 'contact') {
-      pill.textContent = '防守回擊中';
-      qTitle.textContent = '等待接球結果…';
-      qTag.textContent = '接球';
-      nextBtn.classList.add('hidden');
-    } else if (state.phase === 'revealed') {
-      pill.textContent = '已公布正確答案（球落地後換邊發球）';
-      qTag.className = 'q-tag tag-hard'; qTag.textContent = '公布答案';
-      qTitle.textContent = state.currentQ.q;
-      nextBtn.classList.toggle('hidden', !(canHostControl() || state.soloTest));
-    } else if (state.phase === 'gameover') {
-      pill.textContent = '比賽結束'; nextBtn.classList.add('hidden');
+    grid.replaceChildren();
+    if (state.currentQ && (asking || revealed)) {
+      state.currentQ.opts.forEach((text, index) => {
+        const button = document.createElement('button');
+        button.className = 'opt-btn';
+        button.textContent = text;
+        button.disabled = !canPlay;
+        if (revealed && (index === state.currentQ.a || index === state.selectedIdx)) {
+          const correct = index === state.currentQ.a;
+          button.classList.add(correct ? 'correct' : 'wrong');
+          const result = document.createElement('span');
+          result.className = 'result';
+          result.textContent = correct ? '正確答案' : '答錯';
+          button.append(result);
+        }
+        button.onclick = () => submitAnswer(index);
+        grid.append(button);
+      });
     }
 
-    if (state.currentQ && (state.phase === 'buzz' || state.phase === 'defense' || state.phase === 'revealed')) {
-      state.currentQ.opts.forEach((optText, i) => {
-        const btn = document.createElement('button');
-        btn.className = 'opt-btn';
-        if (state.phase === 'revealed') {
-          btn.disabled = true;
-          if (i === state.currentQ.a) btn.classList.add('correct');
-          else if (i === state.selectedIdx) btn.classList.add('wrong');
-        }
-        btn.innerHTML = `<span class="opt-idx">${i + 1}</span><span>${optText}</span>`;
-        btn.onclick = () => handleOptionClick(i);
-        grid.appendChild(btn);
-      });
+    const winner = $('winner-overlay');
+    if (state.phase === 'gameover') {
+      $('settings-panel').close();
+      const side = state.score.blue > state.score.red ? 'blue' : 'red';
+      $('winner-text').textContent = `${teamName(side)}獲勝`;
+      $('winner-text').className = side + '-txt';
+      $('winner-score').textContent = `${state.score.blue} : ${state.score.red}`;
+      $('btn-rematch').hidden = !state.isHost;
+      if (!winner.open) winner.showModal();
+    } else {
+      winner.close();
     }
   }
 
-  // ===== PHYSICS-DRIVEN CANVAS 2D ENGINE =====
+  // ===== CANVAS 2D BADMINTON ANIMATION =====
+  // Expanded singles court perspective, realistic net (posts, white tape, mesh),
+  // racket strike point targeting, early preparation/backswing, smooth velocity cap.
   const canvas = document.getElementById('court-canvas');
   const ctx = canvas.getContext('2d');
-  const COURT = { floorY: 455, netX: 480, netTopY: 315, netBottomY: 443, leftBaseX: 110, rightBaseX: 850, leftNetX: 425, rightNetX: 535 };
-  const GRAVITY = 1280; // px/s^2 real gravity for jumps & falls
+
+  const COURT = {
+    left: 70, right: 890,
+    floorY: 455,
+    netX: 480,
+    netTopY: 315,
+    netBottomY: 455
+  };
+
+  const SMASH = {
+    windupDuration: 0.18,
+    contactHold: 0.085,
+    flightDuration: 0.38,
+    jumpHeight: 42,
+    contactAngle: -0.95,
+    backswingAngle: -2.1
+  };
 
   const players = {
-    blue: { x: 240, vx: 0, targetX: 240, facing: 1, color: '#3b82f6', jumpY: 0, vy: 0, swing: 0, backswing: 0, whiffT: 0, failT: 0, afterimages: [] },
-    red:  { x: 720, vx: 0, targetX: 720, facing: -1, color: '#ef4444', jumpY: 0, vy: 0, swing: 0, backswing: 0, whiffT: 0, failT: 0, afterimages: [] }
+    blue: { x: 240, y: 455, vx: 0, targetX: 240, facing: 1, color: '#3b82f6', swing: 0, backswing: 0, whiffT: 0, jumpY: 0, diveT: 0 },
+    red:  { x: 720, y: 455, vx: 0, targetX: 720, facing: -1, color: '#ef4444', swing: 0, backswing: 0, whiffT: 0, jumpY: 0, diveT: 0 }
   };
 
   const rally = {
-    mode: 'idle',
-    from: 'blue', to: 'red', shotType: 'clear',
-    t: 0, duration: 1.5,
-    startX: 260, startY: 350, endX: 700, endY: 350, arcH: 185,
-    ballX: 260, ballY: 350, ballVx: 0, ballVy: 0,
-    trail: [], // curved trajectory history
-    pendingAction: null,
-    isSmashFlight: false,
-    crossedNet: false,
-    slowMoActive: false,
-    timeScale: 1,
-    targetTimeScale: 1,
-    fallingToFloor: false,
-    failSide: null,
-    vy: 0,
-    intervalTimer: 0,
-    shake: 0,
-    sparks: [],
-    floatText: null
+    mode: 'idle', // 'idle' | 'buzz'
+    from: 'blue',
+    to: 'red',
+    shotType: 'clear', // 'clear' | 'drop' | 'drive' | 'push' | 'smash'
+    t: 0,
+    duration: 1.55,
+    startX: 265, startY: 360,
+    endX: 695, endY: 360,
+    arcH: 175
   };
 
-  const smooth = t => (t=Math.max(0,Math.min(1,t)), t*t*(3-2*t));
-  const reach = 10 + 54*Math.cos(1.08);
-  const contactY = COURT.floorY - 66 - 54*Math.sin(1.08);
-  const rise = .36, height = GRAVITY*rise*rise/2;
+  let hitFlash = null; // { x, y, life }
+  let smashWindup = null;
+  let smashHold = 0;
 
-  function runTo(p,x,duration) {
-    p.run = {start:p.x, duration, elapsed:0};
-    p.targetX=x;
-  }
-
-  function planShot(from,to,type) {
-    const r=rally, p=players[to], setup=type==='lift', smash=type==='smash';
-    // The setup gives both sides time to plant their feet before takeoff.
-    const depth = setup ? 165 : smash ? 145 : type==='clear' ? 115+Math.random()*60 :
-      type==='drop' ? 350+Math.random()*28 : 225+Math.random()*85;
-    const target=p.facing===1 ? depth : 960-depth;
-    const duration=setup ? 1.43 : smash ? .67 : type==='clear' ? 1.48 : type==='drop' ? 1.35 : 1.1;
-    if (!smash) runTo(p,target,duration-(setup ? .51 : .09));
-    if (setup) runTo(players[from],from==='blue'?145:815,duration-.12);
-    const endX=target+p.facing*reach, endY=contactY-(setup?height:0);
-    const u=(480-r.ballX)/(endX-r.ballX);
-    const minArc=(r.ballY+(endY-r.ballY)*u-293)/(4*u*(1-u));
-    Object.assign(r,{from,to,shotType:type,t:0,duration,startX:r.ballX,startY:r.ballY,endX,endY,
-      arcH:Math.max(minArc,setup?144:smash?12:type==='clear'?188:type==='drop'?100:62),
-      crossedNet:false,isSmashFlight:smash,slowMoActive:false,timeScale:1,result:null,trail:[]});
-    players[from].swing=1;
-    spawnSparks(r.ballX,r.ballY,smash?'#fde047':'#e2e8f0',smash?14:5);
-  }
-
-  function resetRallyToServe(side) {
-    Object.assign(rally,{pendingAction:null,fallingToFloor:false,intervalTimer:0,mode:'idle',sparks:[],floatText:null,shake:0});
-    for(const p of Object.values(players)) {
-      Object.assign(p,{run:null,vx:0,jumpY:0,vy:0,swing:0,backswing:0,whiffT:0,bend:0});
+  function resetRally() {
+    for (const [side, x] of [['blue', 240], ['red', 720]]) {
+      Object.assign(players[side], { x, targetX: x, vx: 0, swing: 0, backswing: 0, whiffT: 0, jumpY: 0, diveT: 0 });
     }
-    const p=players[side];
-    rally.ballX=p.x+p.facing*reach; rally.ballY=contactY;
-    planShot(side,side==='blue'?'red':'blue','clear');
+    smashWindup = null;
+    smashHold = 0;
+    planNextShot('blue', 'clear');
+    const target = getRacketStrikePoint('red', 'clear');
+    rally.endX = target.x;
+    rally.endY = target.y;
+    hitFlash = null;
   }
 
-  function spawnSparks(x, y, color, count) {
-    for (let i = 0; i < count; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 80 + Math.random() * 240;
-      rally.sparks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 60, life: 0.45 + Math.random() * 0.25, color });
+  function getRacketStrikePoint(side, shotType) {
+    const p = players[side];
+    const dir = p.facing;
+    if (shotType === 'clear' || shotType === 'smash') {
+      return { x: p.x + dir * 24, y: p.y - 108 - p.jumpY };
+    } else if (shotType === 'drop' || shotType === 'push') {
+      return { x: p.x + dir * 32, y: p.y - 68 };
+    } else {
+      // drive
+      return { x: p.x + dir * 30, y: p.y - 82 };
+    }
+  }
+
+  function planNextShot(fromSide, forcedType = null) {
+    const toSide = fromSide === 'blue' ? 'red' : 'blue';
+    let type = forcedType;
+    if (!type) {
+      if (rally.mode === 'idle') {
+        type = Math.random() < 0.55 ? 'clear' : 'drop';
+      } else {
+        type = Math.random() < 0.55 ? 'drive' : 'push';
+      }
+    }
+
+    // Smooth target court positioning (no teleporting)
+    if (type === 'clear') {
+      players[toSide].targetX = toSide === 'blue' ? 165 + Math.random() * 85 : 710 + Math.random() * 85;
+      rally.duration = 1.55 + Math.random() * 0.2;
+      rally.arcH = 185;
+    } else if (type === 'drop') {
+      players[toSide].targetX = toSide === 'blue' ? 345 + Math.random() * 55 : 560 + Math.random() * 55;
+      rally.duration = 1.38 + Math.random() * 0.16;
+      rally.arcH = 95;
+    } else if (type === 'drive') {
+      players[toSide].targetX = toSide === 'blue' ? 250 + Math.random() * 80 : 630 + Math.random() * 80;
+      rally.duration = 1.12 + Math.random() * 0.12;
+      rally.arcH = 42;
+    } else if (type === 'push') {
+      players[toSide].targetX = toSide === 'blue' ? 320 + Math.random() * 65 : 575 + Math.random() * 65;
+      rally.duration = 1.08 + Math.random() * 0.12;
+      rally.arcH = 55;
+    } else if (type === 'smash') {
+      players[toSide].targetX = toSide === 'blue' ? 190 : 770;
+      rally.duration = SMASH.flightDuration;
+      rally.arcH = 6;
+      const target = getRacketStrikePoint(toSide, type);
+      rally.endX = target.x;
+      rally.endY = target.y;
+    }
+
+    const sPt = type === 'smash' ? getSmashContactPoint(fromSide) : getRacketStrikePoint(fromSide, type);
+    rally.from = fromSide;
+    rally.to = toSide;
+    rally.shotType = type;
+    rally.t = 0;
+    rally.startX = sPt.x;
+    rally.startY = sPt.y;
+    players[fromSide].swing = 1;
+    hitFlash = { x: sPt.x, y: sPt.y, life: 0.22 };
+  }
+
+  function getSmashContactPoint(side) {
+    const p = players[side];
+    return {
+      x: p.x + p.facing * (10 + 54 * Math.cos(SMASH.contactAngle)),
+      y: p.y - SMASH.jumpHeight - 66 + 54 * Math.sin(SMASH.contactAngle)
+    };
+  }
+
+  function triggerAnim(type, side) {
+    if (type === 'whiff') sfx.whiff();
+    if (type === 'save') sfx.save();
+    if (reducedMotion.matches) {
+      if (type === 'smash') sfx.smash();
+      return;
+    }
+    const p = players[side];
+    const shuttle = type === 'smash' ? getShuttlePosition() : null;
+    smashWindup = null;
+    smashHold = 0;
+    if (type === 'smash') {
+      smashWindup = { side, progress: 0, start: shuttle };
+      p.backswing = 0;
+      p.swing = 0;
+      p.whiffT = 0;
+      p.diveT = 0;
+      hitFlash = null;
+    } else if (type === 'whiff') {
+      p.whiffT = 0.85;
+    } else if (type === 'save') {
+      p.diveT = 0.65;
     }
   }
 
   let lastTs = performance.now();
   function loop(ts) {
-    const realDt = Math.min(0.1, (ts - lastTs) / 1000);
+    const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
     lastTs = ts;
-    if (!remoteView) {
-      update(Math.max(0,realDt));
-      if (channel && state.isHost && !state.soloTest && !document.getElementById('screen-game').classList.contains('hidden'))
-        channel.postMessage({type:'COURT',rally,players,remaining:state.defenseRemainSec});
+    if (!$('screen-game').hidden && !reducedMotion.matches) {
+      update(dt);
+      draw();
     }
-    draw();
     requestAnimationFrame(loop);
   }
 
-  function countdown() {
-    const active=state.phase==='defense';
-    document.getElementById('countdown-fill').style.width=(active?100*state.defenseRemainSec/state.defenseLimitSec:0)+'%';
-    if(active) document.getElementById('arena-status').textContent=
-      (state.defender==='blue'?'藍':'紅')+'方 防守倒數 '+state.defenseRemainSec.toFixed(1)+'s';
-  }
-
   function update(dt) {
-    while(dt>0) {
-      const step=Math.min(dt,1/180);
-      advance(step); dt-=step;
+    if (smashWindup) {
+      const { side } = smashWindup;
+      const progress = Math.min(1, smashWindup.progress + dt / SMASH.windupDuration);
+      smashWindup.progress = progress;
+      players[side].jumpY = SMASH.jumpHeight * Math.sin(progress * Math.PI / 2);
+      if (progress === 1) {
+        smashWindup = null;
+        planNextShot(side, 'smash');
+        smashHold = SMASH.contactHold;
+        sfx.smash();
+      }
+      return;
     }
-    countdown();
+
+    // Hold the contact frame, then spend any remaining frame time on the shot.
+    const held = Math.min(dt, smashHold);
+    smashHold -= held;
+    dt -= held;
+    if (dt === 0) return;
+
+    // Update players with capped smooth acceleration (no teleporting)
+    const maxSpeed = rally.mode === 'buzz' ? 285 : 210;
+    ['blue', 'red'].forEach(side => {
+      const p = players[side];
+      const dx = p.targetX - p.x;
+      const desiredV = Math.max(-maxSpeed, Math.min(maxSpeed, dx * 4.2));
+      p.vx += (desiredV - p.vx) * Math.min(1, dt * 8);
+      p.x += p.vx * dt;
+
+      // Keep inside own half
+      if (side === 'blue') p.x = Math.max(95, Math.min(430, p.x));
+      else p.x = Math.max(530, Math.min(865, p.x));
+
+      p.swing = Math.max(0, p.swing - dt * 3.8);
+      p.whiffT = Math.max(0, p.whiffT - dt);
+      p.diveT = Math.max(0, p.diveT - dt);
+      p.jumpY = Math.max(0, p.jumpY - dt * (rally.shotType === 'smash' ? 145 : 85));
+    });
+
+    // Update shuttlecock progress
+    rally.t += dt / rally.duration;
+    const recv = players[rally.to];
+    // Lock target directly to receiver's racket strike point
+    const ePt = getRacketStrikePoint(rally.to, rally.shotType);
+    rally.endX = ePt.x;
+    rally.endY = ePt.y;
+
+    // Early preparation / backswing (45% ~ 85% flight)
+    if (rally.t >= 0.45 && rally.t < 0.88) {
+      recv.backswing = Math.min(1, (rally.t - 0.45) / 0.35);
+    } else if (rally.t >= 0.88) {
+      recv.backswing = Math.max(0, 1 - (rally.t - 0.88) / 0.12);
+    } else {
+      recv.backswing = Math.max(0, recv.backswing - dt * 4);
+    }
+
+    if (rally.t >= 1) {
+      planNextShot(rally.to);
+    }
+
+    if (hitFlash) {
+      hitFlash.life -= dt;
+      if (hitFlash.life <= 0) hitFlash = null;
+    }
   }
 
-  function advance(real) {
-    const r=rally;
-    if(state.phase==='defense') {
-      state.defenseRemainSec=Math.max(0,state.defenseRemainSec-real);
-      // Budget the remaining distance over the real answer window.
-      // Ease down from full speed only after clearing the tape.
-      const left=(1-r.t)*r.duration;
-      const ease=.09+.06/(1+state.attackerAnswerSec);
-      const v=left/(state.defenseRemainSec+real);
-      r.timeScale=Math.min(1,v+(1-v)*Math.exp(-(state.defenseLimitSec-state.defenseRemainSec)/ease));
-      if(!state.defenseRemainSec) resolveDefense(null);
-    } else r.timeScale+=(1-r.timeScale)*(1-Math.exp(-real*15));
-    const dt=real*r.timeScale;
-    updateSparks(dt);
-    for(const p of Object.values(players)) {
-      if(p.run) {
-        const a=p.run; a.elapsed+=dt;
-        const prev=p.x;
-        p.x=a.start+(p.targetX-a.start)*smooth(a.elapsed/a.duration);
-        p.vx=(p.x-prev)/dt;
-        if(a.elapsed>=a.duration) {p.run=null;p.vx=0}
-      }
-      p.swing=Math.max(0,p.swing-dt/.34);
-      p.whiffT=Math.max(0,p.whiffT-dt);
-      if(p.jumpY>0) {
-        p.jumpY=Math.max(0,p.jumpY+p.vy*dt-GRAVITY*dt*dt/2);
-        p.vy-=GRAVITY*dt;
-        if(!p.jumpY){p.vy=0;p.land=.2}
-      }
-      p.land=Math.max(0,(p.land||0)-dt);
-      p.bend=8*Math.sin(Math.PI*p.land/.2);
-    }
-    if(r.intervalTimer>0) {
-      r.intervalTimer-=real;
-      if(r.intervalTimer<=0 && state.phase!=='gameover') {
-        state.phase='idle';state.currentQ=null;
-        resetRallyToServe(state.nextServer); renderGameUI();broadcastState();
-      }
-      return;
-    }
-    if(r.fallingToFloor) {
-      r.ballVx*=Math.exp(-5*dt);
-      r.ballX+=r.ballVx*dt;
-      r.ballVy+=950*dt;r.ballY+=r.ballVy*dt;
-      if(r.ballY>=449) {
-        r.trail=[];r.ballY=449;r.intervalTimer=1.6;r.shake=4;
-        spawnSparks(r.ballX,449,'#f87171',12);
-      }
-      return;
-    }
-    r.t=Math.min(1,r.t+dt/r.duration);
-    const t=r.t, left=(1-t)*r.duration, p=players[r.to];
-    r.ballX=r.startX+(r.endX-r.startX)*t;
-    r.ballY=r.startY+(r.endY-r.startY)*t-4*r.arcH*t*(1-t);
-    p.backswing=smooth((.42-left)/.28)*(1-smooth((.14-left)/.14));
-    if(r.shotType==='lift') {
-      const age=rise-left;
-      if(age<0) p.bend=10*Math.sin(Math.PI*Math.max(0,1+age/.15));
-      else {p.jumpY=height-GRAVITY*left*left/2;p.vy=GRAVITY*left}
-    }
-    if(!r.trail.length || Math.hypot(r.ballX-r.trail.at(-1).x,r.ballY-r.trail.at(-1).y)>4) {
-      r.trail.push({x:r.ballX,y:r.ballY}); if(r.trail.length>18)r.trail.shift();
-    }
-    if(r.isSmashFlight && !r.crossedNet && (r.ballX-480)*players[r.from].facing>=10) {
-      r.crossedNet=r.slowMoActive=true;
-      Object.assign(state,{phase:'defense',attacker:r.from,defender:r.to,currentQ:pickQuestion(true),
-        defenseLimitSec:3+state.attackerAnswerSec,defenseRemainSec:3+state.attackerAnswerSec});
-      renderGameUI(); broadcastState();
-    }
-    if(t<1 || state.phase==='defense') return;
-    const {to,from,pendingAction:act}=r;
-    if(r.shotType==='lift' && act) {
-      r.pendingAction=null;
-      if(act.type==='smash') {
-        state.attackerAnswerSec=act.elapsedSec;
-        r.shake=4;sfx.smash();
-        r.floatText={x:p.x,y:195,text:'暴力扣殺！',color:'#fde047',life:.48};
-        planShot(to,from,'smash');return;
-      }
-      p.whiffT=.5;sfx.whiff();
-    }
-    if(r.result==='miss'||p.whiffT>0) {
-      const whiff=p.whiffT>0; p.whiffT=.5; p.swing=1;r.fallingToFloor=true;
-      r.ballVx=(r.endX-r.startX)/r.duration;
-      r.ballVy=(r.endY-r.startY+4*r.arcH)/r.duration;
-      triggerBlockFail(to,from,r.result==='miss'?state.selectedIdx:act.questionIdx);
-      if(whiff) showToast('殺球揮空！對方得分');
-      return;
-    }
-    if(r.result==='save') {
-      state.phase='idle';state.currentQ=null;state.defenseRemainSec=0;r.mode='idle';
-      sfx.save();showToast('防守成功！轉入拉吊');
-      planShot(to,from,'clear');renderGameUI();broadcastState();return;
-    }
-    planShot(to,from,act?.side===from?'lift':Math.random()<.5?'clear':r.mode==='buzz'?'drive':'drop');
+  function drawCourt() {
+    // Background arena
+    const bg = ctx.createLinearGradient(0, 0, 0, 540);
+    bg.addColorStop(0, '#14251d');
+    bg.addColorStop(0.7, '#233a2c');
+    bg.addColorStop(1, '#111b16');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 960, 540);
+
+    // Expanded singles court floor (slight perspective trapezoid)
+    ctx.fillStyle = '#0d7a5f';
+    ctx.beginPath();
+    ctx.moveTo(95, 422);
+    ctx.lineTo(865, 422);
+    ctx.lineTo(920, 492);
+    ctx.lineTo(40, 492);
+    ctx.closePath();
+    ctx.fill();
+
+    // Court white lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Front service lines (1.98m from net scaled)
+    ctx.beginPath();
+    ctx.moveTo(355, 422); ctx.lineTo(335, 492);
+    ctx.moveTo(605, 422); ctx.lineTo(625, 492);
+    ctx.stroke();
+
+    // Center line
+    ctx.beginPath();
+    ctx.moveTo(480, 422); ctx.lineTo(480, 492);
+    ctx.stroke();
+
+    // Long service line hint
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(145, 422); ctx.lineTo(100, 492);
+    ctx.moveTo(815, 422); ctx.lineTo(860, 492);
+    ctx.stroke();
   }
 
-  function updateSparks(dt) {
-    rally.shake = Math.max(0, rally.shake - dt * 36);
-    rally.sparks.forEach(s => { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 520 * dt; s.life -= dt; });
-    rally.sparks = rally.sparks.filter(s => s.life > 0);
-    if (rally.floatText) { rally.floatText.y -= dt * 30; rally.floatText.life -= dt; if (rally.floatText.life <= 0) rally.floatText = null; }
+  function drawPlayer(side) {
+    const p = players[side];
+    const dir = p.facing;
+    const x = p.x;
+    const y = p.y - p.jumpY;
+
+    ctx.save();
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(x, COURT.floorY + 6, 26, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tilt during whiff or dive
+    ctx.translate(x, y);
+    if (p.whiffT > 0) ctx.rotate(dir * 0.28 * Math.sin(p.whiffT * 10));
+    if (p.diveT > 0) ctx.rotate(dir * 0.42);
+
+    // Legs
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-6, -34); ctx.lineTo(-14, 0);
+    ctx.moveTo(6, -34); ctx.lineTo(14, 0);
+    ctx.stroke();
+
+    // Jersey torso
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.roundRect(-14, -76, 28, 44, 8);
+    ctx.fill();
+
+    // Head
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.arc(0, -90, 13, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Racket arm angle: backswing (pull back) -> swing forward -> ready
+    let armAngle = dir === 1 ? -0.45 : Math.PI + 0.45;
+    if (smashWindup?.side === side) {
+      const swing = Math.max(0, (smashWindup.progress - 0.6) / 0.4);
+      const angle = SMASH.backswingAngle + (SMASH.contactAngle - SMASH.backswingAngle) * swing;
+      armAngle = dir === 1 ? angle : Math.PI - angle;
+    } else if (rally.shotType === 'smash' && rally.from === side && p.swing > 0) {
+      const progress = 1 - p.swing;
+      const angle = SMASH.contactAngle * p.swing - 0.45 * progress + 1.55 * Math.sin(progress * Math.PI);
+      armAngle = dir === 1 ? angle : Math.PI - angle;
+    } else if (p.backswing > 0) {
+      armAngle += (dir === 1 ? -1 : 1) * 1.15 * p.backswing;
+    } else if (p.swing > 0) {
+      armAngle += (dir === 1 ? 1 : -1) * 0.95 * p.swing;
+    }
+    if (p.whiffT > 0) {
+      armAngle += (dir === 1 ? 1 : -1) * 1.3;
+    }
+
+    const shoulderX = dir * 10;
+    const shoulderY = -66;
+    ctx.save();
+    ctx.translate(shoulderX, shoulderY);
+    ctx.rotate(armAngle);
+    // Arm
+    ctx.strokeStyle = '#fde68a';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(22, 0);
+    ctx.stroke();
+    // Racket shaft
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(22, 0); ctx.lineTo(44, 0);
+    ctx.stroke();
+    // Racket head
+    ctx.strokeStyle = p.color;
+    ctx.lineWidth = 3;
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.beginPath();
+    ctx.ellipse(54, 0, 12, 8, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function drawNet() {
+    const nx = COURT.netX;
+    const topY = COURT.netTopY;
+    const botY = COURT.netBottomY + 12;
+
+    // Metal net posts & base
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(nx - 4, topY - 4, 8, botY - topY + 6);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(nx - 14, botY - 2, 28, 8);
+
+    // Semi-transparent mesh panel
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+    ctx.fillRect(nx - 2, topY, 4, botY - topY - 28);
+
+    // Fine cross mesh pattern in perspective band
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.38)';
+    ctx.lineWidth = 1;
+    for (let y = topY + 10; y < botY - 28; y += 12) {
+      ctx.beginPath();
+      ctx.moveTo(nx - 2, y); ctx.lineTo(nx + 2, y);
+      ctx.stroke();
+    }
+
+    // Thick white net top tape
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(nx - 4, topY, 8, 12);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(nx - 4, topY, 8, 12);
+  }
+
+  function getShuttlePosition(t = Math.min(1, rally.t)) {
+    if (smashWindup) {
+      const { side, progress, start } = smashWindup;
+      const contact = getSmashContactPoint(side);
+      return {
+        x: start.x + (contact.x - start.x) * progress,
+        y: start.y + (contact.y - start.y) * progress
+      };
+    }
+    return {
+      x: rally.startX + (rally.endX - rally.startX) * t,
+      y: rally.startY + (rally.endY - rally.startY) * t - Math.sin(t * Math.PI) * rally.arcH
+    };
+  }
+
+  function drawShuttlecock() {
+    const t = Math.min(1, rally.t);
+    const { x, y } = getShuttlePosition(t);
+
+    // Trail for smash / buzz
+    if (!smashWindup && (rally.shotType === 'smash' || rally.mode === 'buzz')) {
+      ctx.strokeStyle = rally.shotType === 'smash' ? 'rgba(251,146,60,0.65)' : 'rgba(255,255,255,0.28)';
+      ctx.lineWidth = rally.shotType === 'smash' ? 6 : 3;
+      ctx.beginPath();
+      const trail = getShuttlePosition(Math.max(0, t - 0.14));
+      ctx.moveTo(trail.x, trail.y);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    }
+
+    // Shuttlecock feathers + cork
+    ctx.save();
+    ctx.translate(x, y);
+    const vx = rally.endX - rally.startX;
+    const vy = (rally.endY - rally.startY) - Math.cos(t * Math.PI) * Math.PI * rally.arcH;
+    ctx.rotate(Math.atan2(vy, vx));
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(-10, -5); ctx.lineTo(0, 0); ctx.lineTo(-10, 5);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = rally.shotType === 'smash' ? '#fb923c' : '#e2e8f0';
+    ctx.beginPath();
+    ctx.arc(2, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   function draw() {
-    ctx.save();
-    if (rally.shake > 0) {
-      ctx.translate((Math.random() - 0.5) * rally.shake, (Math.random() - 0.5) * rally.shake);
-    }
-    // Court
-    const bg = ctx.createLinearGradient(0, 0, 0, 540);
-    bg.addColorStop(0, '#0f172a'); bg.addColorStop(0.7, '#1e293b'); bg.addColorStop(1, '#09111e');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, 960, 540);
-    ctx.fillStyle = '#0d7a5f';
-    ctx.beginPath(); ctx.moveTo(95, 422); ctx.lineTo(865, 422); ctx.lineTo(920, 492); ctx.lineTo(40, 492); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.88)'; ctx.lineWidth = 3; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(480, 422); ctx.lineTo(480, 492); ctx.stroke();
+    drawCourt();
+    drawPlayer('blue');
+    drawNet();
+    drawPlayer('red');
+    drawShuttlecock();
 
-    // Players
-    ['blue', 'red'].forEach(side => {
-      const p = players[side];
-      p.afterimages.forEach(a => {
-        ctx.fillStyle = a.color; ctx.globalAlpha = a.alpha * 0.4;
-        ctx.beginPath(); ctx.roundRect(a.x - 14, a.y - 76, 28, 44, 8); ctx.fill();
-      });
-      ctx.globalAlpha = 1;
-      const dir = p.facing, x = p.x, y = COURT.floorY - p.jumpY;
+    if (hitFlash) {
       ctx.save();
-      ctx.fillStyle = 'rgba(0,0,0,0.28)';
-      ctx.beginPath(); ctx.ellipse(x, COURT.floorY + 6, 26, 7, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.translate(x, y);
-      const stride=Math.sin(x/13)*Math.min(1,Math.abs(p.vx)/240);
-      const tuck=16*p.jumpY/height;
-      ctx.strokeStyle='#e2e8f0';ctx.lineWidth=7;ctx.lineCap='round';
-      for(const k of [-1,1]) {
-        ctx.beginPath();ctx.moveTo(k*6,-34+p.bend);
-        ctx.lineTo(k*10+dir*(p.bend+tuck*.5)+k*stride*7,-17+p.bend*.5-tuck*.5);
-        ctx.lineTo(k*(14+stride*12)-dir*tuck,-tuck);ctx.stroke();
-      }
-      ctx.translate(0,p.bend);
-      ctx.fillStyle = p.color; ctx.beginPath(); ctx.roundRect(-14, -76, 28, 44, 8); ctx.fill();
-      ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(0, -90, 13, 0, Math.PI * 2); ctx.fill();
-      const follow=Math.sin(Math.PI*Math.pow(1-p.swing,.7));
-      const miss = (rally.to===side && !rally.fallingToFloor &&
-        (rally.result==='miss' || (rally.shotType==='lift' && rally.pendingAction?.type==='whiff')))
-        ? smooth(1-(1-rally.t)*rally.duration/.15) : p.whiffT/.5;
-      const angle=-1.08-.84*p.backswing+1.32*follow+.55*miss;
-      const arm=dir===1?angle:Math.PI-angle;
-      ctx.save(); ctx.translate(dir * 10, -66); ctx.rotate(arm);
-      ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(22, 0); ctx.stroke();
-      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(44, 0); ctx.stroke();
-      ctx.strokeStyle = p.color; ctx.beginPath(); ctx.ellipse(54, 0, 12, 8, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore(); ctx.restore();
-    });
-
-    // Net
-    const nx = COURT.netX;
-    ctx.fillStyle = '#94a3b8'; ctx.fillRect(nx - 4, COURT.netTopY - 4, 8, COURT.netBottomY - COURT.netTopY + 18);
-    ctx.fillStyle = 'rgba(226,232,240,0.28)'; ctx.fillRect(nx - 2, COURT.netTopY, 4, COURT.netBottomY - COURT.netTopY - 12);
-    ctx.fillStyle = '#f8fafc'; ctx.fillRect(nx - 5, COURT.netTopY, 10, 12);
-
-    // Curved trajectory trail (quadratic curve segments)
-    if (rally.trail.length > 2) {
-      for (let i = 1; i < rally.trail.length; i++) {
-        const ratio = i / rally.trail.length;
-        ctx.strokeStyle = rally.isSmashFlight ? `rgba(251,146,60,${ratio * 0.75})` : `rgba(226,232,240,${ratio * 0.45})`;
-        ctx.lineWidth = (rally.isSmashFlight ? 7 : 3.5) * ratio;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(rally.trail[i - 1].x, rally.trail[i - 1].y);
-        ctx.lineTo(rally.trail[i].x, rally.trail[i].y);
-        ctx.stroke();
-      }
+      ctx.strokeStyle = `rgba(253,224,71,${hitFlash.life * 4})`;
+      ctx.lineWidth = 3;
+      const r = (0.22 - hitFlash.life) * 90 + 6;
+      ctx.beginPath(); ctx.arc(hitFlash.x, hitFlash.y, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
     }
 
-    // Shuttlecock
-    ctx.save(); ctx.translate(rally.ballX, rally.ballY);
-    if(rally.intervalTimer>0) ctx.globalAlpha=Math.max(0,(rally.intervalTimer-1)*2);
-    ctx.rotate(Math.atan2(rally.fallingToFloor?rally.ballVy:rally.endY-rally.startY+4*rally.arcH*(2*rally.t-1),
-      rally.fallingToFloor?rally.ballVx:rally.endX-rally.startX));
-    ctx.fillStyle='#dbeafe';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-15,-7);ctx.lineTo(-15,7);ctx.fill();
-    ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = rally.isSmashFlight ? '#fb923c' : '#94a3b8'; ctx.beginPath(); ctx.arc(4, 0, 4, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-
-    // Sparks & floating text
-    rally.sparks.forEach(s => {
-      ctx.fillStyle = s.color; ctx.globalAlpha = Math.max(0, s.life * 1.4);
-      ctx.beginPath(); ctx.arc(s.x, s.y, 3.5, 0, Math.PI * 2); ctx.fill();
-    });
-    ctx.globalAlpha = 1;
-    if (rally.floatText) {
-      ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillStyle = rally.floatText.color; ctx.globalAlpha = Math.min(1, rally.floatText.life * 1.3);
-      ctx.fillText(rally.floatText.text, rally.floatText.x, rally.floatText.y);
-      ctx.globalAlpha = 1;
-    }
-    if (rally.slowMoActive) {
-      ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'right';
-      ctx.fillStyle = '#fde047';
-      ctx.fillText(`SLOW-MO ${rally.timeScale.toFixed(2)}x`, 940, 34);
-    }
-    ctx.restore();
   }
 
-  resetRallyToServe('blue');
+  resetRally();
   requestAnimationFrame(loop);
 })();
 </script>
