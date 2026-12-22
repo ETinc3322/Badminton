@@ -121,21 +121,21 @@
   .q-tag { color: #93c5fd; font-size: .875rem; font-weight: 750; }
   .defense-clock { color: #fca5a5; font-size: .875rem; font-weight: 750; font-variant-numeric: tabular-nums; }
   .q-tag[data-phase="idle"] { color: #cbd5e1; }
-  .q-tag:is([data-phase="smash"], [data-phase="landing"]) {
+  .q-tag:is([data-phase="smash"], [data-phase="block"], [data-phase="landing"]) {
     width: 100%;
     text-align: center;
-    font-size: clamp(26px, 5vw, 36px);
+    font-size: clamp(30px, 5vw, 44px);
     font-weight: 900;
     color: #4ade80;
   }
   .q-tag[data-phase="landing"] { color: var(--red); }
   @media (prefers-reduced-motion: no-preference) {
-    .q-tag:is([data-phase="smash"], [data-phase="landing"]) {
-      animation: answer-pop 160ms ease-out;
+    .q-tag:is([data-phase="smash"], [data-phase="block"], [data-phase="landing"]) {
+      animation: answer-pop 235ms ease-out;
     }
   }
   @keyframes answer-pop {
-    from { transform: scale(.75); }
+    from { transform: translateY(8px) scale(.68); opacity: .35; }
     70% { transform: scale(1.1); }
     to { transform: scale(1); }
   }
@@ -437,13 +437,42 @@
       osc.start(); osc.stop(audioCtx.currentTime + dur);
     } catch (e) {}
   }
+  // Unlock audio on a user gesture, including for spectators.
+  document.addEventListener('click', () => {
+    if (!muted && (window.AudioContext || window.webkitAudioContext)) ensureAudio();
+  });
+  function airSound(hz, duration, volume) {
+    if (muted || audioCtx?.state !== 'running') return;
+    const start = audioCtx.currentTime;
+    const buffer = audioCtx.createBuffer(1, Math.ceil(audioCtx.sampleRate * duration), audioCtx.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(hz, start);
+    filter.frequency.exponentialRampToValueAtTime(hz * .35, start + duration);
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(volume, start + duration * .08);
+    gain.gain.exponentialRampToValueAtTime(.001, start + duration);
+    source.connect(filter).connect(gain).connect(audioCtx.destination);
+    source.start();
+  }
+  function stringHit(pitch, power) {
+    airSound(4800, .074, power);
+    playTone(pitch, .105, 'triangle', power * .38, pitch * .56);
+    playTone(pitch * .34, .07, 'sine', power * .44, 95);
+  }
   const sfx = {
-    hit: () => playTone(520, 0.07, 'triangle', 0.12, 240),
-    smash: () => { playTone(220, 0.18, 'sawtooth', 0.18, 60); playTone(880, 0.09, 'square', 0.08, 220); },
-    whiff: () => playTone(380, 0.22, 'sine', 0.12, 120),
-    save: () => { playTone(440, 0.08, 'triangle', 0.12); setTimeout(() => playTone(720, 0.14, 'triangle', 0.12), 70); }
+    serve: () => stringHit(1020, .29),
+    hit: () => stringHit(815, .19),
+    smash: () => { stringHit(660, .78); airSound(2100, .26, .36); },
+    whiff: () => airSound(1450, .23, .38),
+    save: () => stringHit(1250, .48),
+    floor: () => { airSound(3100, .055, .24); playTone(260, .08, 'sine', .11, 110); }
   };
-
 
   const $ = id => document.getElementById(id);
   const teamName = side => side === 'blue' ? '藍方' : '紅方';
@@ -788,7 +817,6 @@
       lastEvent: '',
       buzzStartedAt: Date.now()
     });
-    sfx.hit();
     renderGameUI();
     if (state.isTesting) $('test-pick-blue').focus();
     else $('options-grid').firstElementChild?.focus();
@@ -948,8 +976,8 @@
       buzz: '搶答',
       smash: '正確！',
       defense: `${teamName(state.defender)}防守`,
-      block: '',
-      landing: state.action?.whiff ? '錯誤！' : '',
+      block: '正確！',
+      landing: state.selectedIdx == null ? '時間到！' : '錯誤！',
       revealed: state.lastEvent,
       gameover: ''
     };
@@ -1003,7 +1031,7 @@
 
   const COURT = {
     left: 70, right: 890,
-    floorY: 455,
+    floorY: 455, defenseCrouch: 9,
     netX: 480,
     netTopY: 315,
     netBottomY: 455
@@ -1100,27 +1128,24 @@
       const x = keepPositions ? p.x : baseX;
       Object.assign(p, { x, targetX: x, vx: 0, swing: 0, backswing: 0, whiffT: 0, jumpY: 0 });
     }
-    planNextShot(fromSide, 'clear');
-    const target = getRacketStrikePoint(rally.to, 'clear');
-    rally.endX = target.x;
-    rally.endY = target.y;
     hitFlash = null;
-  }
-
-  function getRacketStrikePoint(side, shotType) {
-    const p = players[side];
-    const dir = p.facing;
-    if (shotType === 'clear') {
-      return { x: p.x + dir * 24, y: p.y - 108 - p.jumpY };
-    } else if (shotType === 'drop' || shotType === 'push') {
-      return { x: p.x + dir * 32, y: p.y - 68 };
+    if (keepPositions) {
+      planNextShot(fromSide, 'clear', receiveAngle.clear);
     } else {
-      // drive
-      return { x: p.x + dir * 30, y: p.y - 82 };
+      planNextShot(fromSide, 'serve', SERVE_ANGLE);
+      rally.t = -SERVE_TIME / rally.duration;
+      hitFlash = null;
     }
   }
 
-  function planNextShot(fromSide, forcedType = null) {
+  const SERVE_TIME = .72;
+  const SERVE_ANGLE = .37;
+  const receiveAngle = { clear: -1.06, drive: -.56, push: -.36, drop: -.21, serve: -.32 };
+  function serveLoad() {
+    return clampProgress(1 + rally.t * rally.duration / SERVE_TIME);
+  }
+
+  function planNextShot(fromSide, forcedType = null, angle = receiveAngle[rally.shotType]) {
     const toSide = fromSide === 'blue' ? 'red' : 'blue';
     let type = forcedType;
     if (!type) {
@@ -1132,12 +1157,16 @@
     }
 
     // Smooth target court positioning (no teleporting)
-    if (type === 'clear') {
+    if (type === 'serve') {
+      players[toSide].targetX = toSide === 'blue' ? 291 : 669;
+      rally.duration = .86;
+      rally.arcH = 86;
+    } else if (type === 'clear') {
       players[toSide].targetX = toSide === 'blue' ? 165 + Math.random() * 85 : 710 + Math.random() * 85;
       rally.duration = 1.55 + Math.random() * 0.2;
       rally.arcH = 185;
     } else if (type === 'drop') {
-      players[toSide].targetX = toSide === 'blue' ? 345 + Math.random() * 55 : 560 + Math.random() * 55;
+      players[toSide].targetX = toSide === 'blue' ? 295 + Math.random() * 24 : 641 + Math.random() * 24;
       rally.duration = 1.38 + Math.random() * 0.16;
       rally.arcH = 95;
     } else if (type === 'drive') {
@@ -1145,19 +1174,24 @@
       rally.duration = 1.12 + Math.random() * 0.12;
       rally.arcH = 42;
     } else if (type === 'push') {
-      players[toSide].targetX = toSide === 'blue' ? 320 + Math.random() * 65 : 575 + Math.random() * 65;
+      players[toSide].targetX = toSide === 'blue' ? 280 + Math.random() * 35 : 645 + Math.random() * 35;
       rally.duration = 1.08 + Math.random() * 0.12;
       rally.arcH = 55;
     }
 
-    const sPt = getRacketStrikePoint(fromSide, type);
+    const sPt = contactPoint(players[fromSide].x, fromSide, angle);
+    rally.strikeAngle = angle;
+    rally.receiverStart = players[toSide].x;
+    const target = contactPoint(players[toSide].targetX, toSide, receiveAngle[type]);
+    rally.endX = target.x;
+    rally.endY = target.y;
     rally.from = fromSide;
     rally.to = toSide;
     rally.shotType = type;
     rally.t = 0;
     rally.startX = sPt.x;
     rally.startY = sPt.y;
-    players[fromSide].swing = 1;
+    players[fromSide].swing = type === 'serve' ? 0 : 1;
     hitFlash = { x: sPt.x, y: sPt.y, life: 0.22 };
   }
 
@@ -1215,36 +1249,35 @@
     const facing = side === 'blue' ? 1 : -1;
     if (type === 'smash') {
       const contact = contactPoint(x, side, animation.contactAngle, animation.jumpHeight);
-      if (elapsed < animation.windup) return interpolate(start, contact, elapsed / animation.windup, 44);
-      const net = { x: COURT.netX + facing * 8, y: COURT.netTopY - animation.netClearance };
-      const target = contactPoint(otherX, scene.defender, animation.blockAngle);
+      if (elapsed < animation.windup) return flight(start, contact, elapsed / animation.windup, 44);
+
+      const target = contactPoint(otherX, scene.defender, animation.blockAngle, -COURT.defenseCrouch);
       const nearRacket = { x: target.x - facing * animation.racketGap, y: target.y - 14 };
       const flightTime = elapsed - animation.windup - animation.contactHold;
       if (flightTime < animation.toRacket) {
         const travel = clampProgress(flightTime / animation.toRacket);
-        const progress = travel * (1.35 - 0.35 * travel);
-        const netProgress = (net.x - contact.x) / (nearRacket.x - contact.x);
-        return progress < netProgress
-          ? interpolate(contact, net, progress / netProgress)
-          : interpolate(net, nearRacket, (progress - netProgress) / (1 - netProgress));
+        const fraction = (COURT.netX - contact.x) / (nearRacket.x - contact.x);
+        const lift = contact.y + fraction * (nearRacket.y - contact.y) - COURT.netTopY + animation.netClearance;
+        const arc = Math.max(9, lift / (4 * fraction * (1 - fraction)));
+        return flight(contact, nearRacket, travel, arc, .35);
       }
       const progress = scene.phase === 'defense'
         ? clampProgress(1 - (scene.phaseEndsAt - now) / scene.action.defenseMs)
         : 0;
-      return interpolate(nearRacket, target, animation.creep / 100 * progress);
+      return interpolate(nearRacket, target, animation.creep / 100 * progress, 2);
     }
 
     if (type === 'block') {
-      const contact = contactPoint(x, side, animation.blockAngle);
-      if (elapsed < animation.blockTravel) return interpolate(start, contact, elapsed / animation.blockTravel);
-      const target = { x: otherX + facing * -24, y: COURT.floorY - 108 };
-      return interpolate(contact, target, clampProgress((elapsed - animation.blockTravel) / animation.blockReturn), animation.blockArc);
+      const contact = contactPoint(x, side, animation.blockAngle, -COURT.defenseCrouch);
+      if (elapsed < animation.blockTravel) return interpolate(start, contact, elapsed / animation.blockTravel, 1);
+      const target = contactPoint(otherX, side === 'blue' ? 'red' : 'blue', receiveAngle.clear);
+      return flight(contact, target, clampProgress((elapsed - animation.blockTravel) / animation.blockReturn), animation.blockArc);
     }
 
     const whiff = scene.action.whiff;
     const miss = { x: x + facing * 39, y: COURT.floorY - 96 };
     const approach = whiff ? animation.missApproach : 0;
-    if (elapsed < approach) return interpolate(start, miss, elapsed / approach, 48);
+    if (elapsed < approach) return flight(start, miss, elapsed / approach, 48);
     const fallStart = whiff ? miss : start;
     const progress = clampProgress((elapsed - approach) / (whiff ? animation.missDrop : animation.defenseDrop));
     return {
@@ -1270,10 +1303,10 @@
       defender.x = defenderX + (defender.x - defenderX) * preparation;
       const release = elapsed - animation.windup - animation.contactHold;
       p.jumpY = animation.jumpHeight * Math.sin(launch * Math.PI / 2) *
-        (1 - clampProgress(release / animation.jumpLanding));
+        (1 - clampProgress(release / animation.jumpLanding) ** 2);
       p.swing = (1 - clampProgress(release / 300)) ** 2;
     } else if (type === 'fall' && whiff) {
-      p.whiffT = 0.55 * (1 - clampProgress((elapsed - 150) / 370));
+      p.whiffT = Math.sin(Math.PI * clampProgress(elapsed / fallDuration(true, animation)));
     }
   }
 
@@ -1281,6 +1314,11 @@
     if (!state.action) return;
     const { type, at, whiff, animation } = state.action;
     const soundAt = at + (type === 'smash' ? animation.windup : type === 'block' ? animation.blockTravel : whiff ? animation.missApproach * 0.64 : animation.defenseDrop);
+    if (type === 'fall' && now >= at + fallDuration(whiff, animation)) {
+      if (lastActionSound !== 'floor' + at && now - at - fallDuration(whiff, animation) < 250) sfx.floor();
+      lastActionSound = 'floor' + at;
+      return;
+    }
     const key = type + at;
     if (key === lastActionSound || now < soundAt) return;
     lastActionSound = key;
@@ -1310,30 +1348,19 @@
   }
 
   function update(dt) {
-    // Update players with capped smooth acceleration (no teleporting)
-    const maxSpeed = rally.mode === 'buzz' ? 285 : 210;
-    ['blue', 'red'].forEach(side => {
-      const p = players[side];
-      const dx = p.targetX - p.x;
-      const desiredV = Math.max(-maxSpeed, Math.min(maxSpeed, dx * 4.2));
-      p.vx += (desiredV - p.vx) * Math.min(1, dt * 8);
-      p.x += p.vx * dt;
-
-      // Keep inside own half
-      if (side === 'blue') p.x = Math.max(95, Math.min(430, p.x));
-      else p.x = Math.max(530, Math.min(865, p.x));
-
-      p.swing = Math.max(0, p.swing - dt * 3.8);
-      p.whiffT = Math.max(0, p.whiffT - dt);
-    });
-
-    // Update shuttlecock progress
-    rally.t += dt / rally.duration;
     const recv = players[rally.to];
-    // Lock target directly to receiver's racket strike point
-    const ePt = getRacketStrikePoint(rally.to, rally.shotType);
-    rally.endX = ePt.x;
-    rally.endY = ePt.y;
+    const previous = rally.t;
+    rally.t += dt / rally.duration;
+    if (rally.t < 0) return;
+    if (previous < 0) {
+      players[rally.from].swing = 1;
+      hitFlash = { x: rally.startX, y: rally.startY, life: .18 };
+      sfx.serve();
+    }
+    // Plant the receiving foot before the strike.
+    const step = clampProgress((rally.t - .06) / .8);
+    recv.x = rally.receiverStart + (recv.targetX - rally.receiverStart) * step * step * (3 - 2 * step);
+    for (const player of Object.values(players)) player.swing = Math.max(0, player.swing - dt * 3.8);
 
     // Early preparation / backswing (45% ~ 85% flight)
     if (rally.t >= 0.45 && rally.t < 0.88) {
@@ -1345,6 +1372,7 @@
     }
 
     if (rally.t >= 1) {
+      sfx.hit();
       planNextShot(rally.to);
     }
 
@@ -1407,16 +1435,31 @@
     // Ground shadow
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.beginPath();
-    ctx.ellipse(x, COURT.floorY + 6, 26, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, COURT.floorY + 6, 26 - p.jumpY * .07, 7 - p.jumpY * .02, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Tilt during a missed swing
     ctx.translate(x, y);
-    if (p.whiffT > 0) ctx.rotate(dir * 0.28 * Math.sin(p.whiffT * 10));
+    if (p.whiffT > 0) ctx.rotate(dir * 0.24 * p.whiffT);
 
     const attacking = action?.type === 'smash' && action.side === side;
     const load = attacking ? clampProgress((now - action.at) / action.animation.windup) : 0;
-    const crouch = Math.sin(Math.PI * clampProgress(load / 0.44)) * 11;
+    const animation = action?.animation;
+    const elapsed = action ? now - action.at : 0;
+    const receiving = action?.type === 'smash' && !attacking;
+    const blocking = action?.type === 'block' && action.side === side;
+    const beaten = action?.type === 'fall' && !action.whiff && action.side === side;
+    const lift = blocking ? clampProgress((elapsed - animation.blockTravel) / animation.blockReturn) : 0;
+    const stance = receiving ? clampProgress(elapsed / animation.windup)
+      : blocking ? 1 - lift : beaten ? 1 - clampProgress(elapsed / animation.defenseDrop) : 0;
+    const landing = attacking ? clampProgress((elapsed - animation.windup - animation.contactHold - animation.jumpLanding) / 175) : 0;
+    const moving = !action && rally.to === side;
+    const distance = moving ? p.targetX - rally.receiverStart : 0;
+    const stride = moving ? clampProgress((rally.t - .06) / .8) : 0;
+    const weight = Math.sin(Math.PI * stride) * Math.min(1, Math.abs(distance) / 55);
+    const stepPhase = Math.PI * 2 * stride * Math.ceil(Math.abs(distance) / 90);
+    const crouch = weight * (4 + 3 * Math.cos(2 * stepPhase)) + 11 * Math.sin(Math.PI * clampProgress(load / .28)) +
+      8 * Math.sin(Math.PI * landing) + COURT.defenseCrouch * stance;
     const extension = attacking ? p.jumpY / Math.max(1, action.animation.jumpHeight) : 0;
     const lean = attacking ? 0.39 * Math.sin(Math.PI * p.swing) - 0.28 * Math.sin(Math.PI * load) : 0;
 
@@ -1428,7 +1471,10 @@
     for (const leg of [-1, 1]) {
       ctx.moveTo(dir * leg * 6, -34 + crouch);
       ctx.lineTo(dir * (leg * 10 + crouch + extension * 9), -17 + crouch / 2 - extension * 5);
-      ctx.lineTo(dir * (leg * 14 - extension * 14), -extension * (leg === 1 ? 6 : 17));
+      const stepX = leg * Math.sign(distance) * weight * 11 * Math.sin(stepPhase);
+      const stepY = weight * 9 * Math.max(0, leg * Math.cos(stepPhase));
+      ctx.lineTo(stepX + dir * (leg * (14 + 13 * stance) - extension * 14),
+        -stepY - extension * (leg === 1 ? 6 : 17));
     }
     ctx.stroke();
 
@@ -1449,28 +1495,53 @@
 
     // Racket arm angle: backswing (pull back) -> swing forward -> ready
     let armAngle = dir === 1 ? -0.45 : Math.PI + 0.45;
-    const animation = action?.animation;
-    const elapsed = action ? now - action.at : 0;
     if (action?.side === side && action.type === 'smash' && elapsed < animation.windup) {
       const swing = clampProgress((load - 0.55) / 0.45) ** 2;
-      const angle = animation.backswingAngle + (animation.contactAngle - animation.backswingAngle) * swing;
+      const pull = Math.sin(Math.PI / 2 * clampProgress(load / .55));
+      const angle = -.45 + (animation.backswingAngle + .45) * pull + (animation.contactAngle - animation.backswingAngle) * swing;
       armAngle = dir === 1 ? angle : Math.PI - angle;
     } else if (action?.side === side && action.type === 'smash' && p.swing > 0) {
       const progress = 1 - p.swing;
       const angle = animation.contactAngle * p.swing - 0.45 * progress + 1.55 * Math.sin(progress * Math.PI);
       armAngle = dir === 1 ? angle : Math.PI - angle;
-    } else if (action?.side === side && action.type === 'block') {
-      const angle = animation.blockAngle + Math.sin(clampProgress((elapsed - animation.blockTravel) / 240) * Math.PI) * 0.65;
+    } else if (receiving || blocking || beaten) {
+      const angle = -.45 + (animation.blockAngle + .45) * stance - .55 * Math.sin(Math.PI * lift)
+        + (beaten ? .8 * Math.sin(Math.PI * stance) : 0);
       armAngle = dir === 1 ? angle : Math.PI - angle;
-    } else if (p.backswing > 0) {
-      armAngle += (dir === 1 ? -1 : 1) * 1.15 * p.backswing;
-    } else if (p.swing > 0) {
-      armAngle += (dir === 1 ? 1 : -1) * 0.95 * p.swing;
     }
     if (p.whiffT > 0) {
-      armAngle += (dir === 1 ? 1 : -1) * 1.3;
+      const wind = clampProgress(elapsed / animation.missApproach);
+      const sweep = clampProgress((wind - .54) / .46);
+      const recover = clampProgress((elapsed - animation.missApproach) / animation.missDrop);
+      armAngle += dir * (-1.25 * Math.sin(Math.PI * wind) + 1.12 * sweep * (1 - recover));
     }
 
+    if (!action) {
+      const serving = rally.t < 0 && side === rally.from;
+      let angle = -.45;
+      if (serving) {
+        const load = serveLoad();
+        const pull = clampProgress(load / .7);
+        const release = clampProgress((load - .7) / .3);
+        angle = SERVE_ANGLE + .94 * (pull - release * release);
+        // Free hand holds the feathers until the forward swing.
+        const hand = 10 + 54 * Math.cos(SERVE_ANGLE);
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-dir * 8, -67);
+        ctx.lineTo(dir * 18, -57);
+        ctx.lineTo(dir * (hand - 36 * release), -72 - 13 * release);
+        ctx.stroke();
+      } else if (side === rally.to) {
+        const prepare = clampProgress((rally.t - .3) / .45);
+        angle += (receiveAngle[rally.shotType] + .45) * prepare - .64 * p.backswing;
+      } else if (p.swing > 0) {
+        const follow = rally.shotType === 'serve' ? -.55 : .68;
+        angle += (rally.strikeAngle + .45) * p.swing + follow * Math.sin(Math.PI * p.swing);
+      }
+      armAngle = dir === 1 ? angle : Math.PI - angle;
+    }
     const shoulderX = dir * 10;
     const shoulderY = -66;
     ctx.save();
@@ -1543,8 +1614,25 @@
     ctx.strokeRect(nx - 4, topY, 8, 12);
   }
 
+  // Horizontal drag slows the cork while gravity steepens the descent.
+  function flight(start, end, t, arc, drag = .28) {
+    const u = t + drag * t * (1 - t);
+    const span = end.x - start.x;
+    const net = span ? (COURT.netX - start.x) / span : 0;
+    if (net > 0 && net < 1) {
+      const height = start.y + net * (end.y - start.y) - COURT.netTopY + 12;
+      arc = Math.max(arc, height / (4 * net * (1 - net)));
+    }
+    return { x: start.x + span * u, y: start.y + (end.y - start.y) * u - 4 * arc * u * (1 - u) };
+  }
+
   function getShuttlePosition(t = Math.min(1, rally.t)) {
-    return interpolate({ x: rally.startX, y: rally.startY }, { x: rally.endX, y: rally.endY }, t, rally.arcH);
+    const start = { x: rally.startX, y: rally.startY };
+    if (t < 0) {
+      const drop = clampProgress((serveLoad() - .72) / .28);
+      return { x: start.x, y: start.y - 21 * (1 - drop * drop) };
+    }
+    return flight(start, { x: rally.endX, y: rally.endY }, t, rally.arcH);
   }
 
   function drawBurningTrail(ctx, tail, head, now, animation) {
@@ -1595,12 +1683,34 @@
       : getShuttlePosition(Math.max(0, t - 0.14));
     const { x, y } = point;
     if (burning) drawBurningTrail(ctx, tail, point, now, animation);
-    else if (!action && rally.mode === 'buzz') {
+    else if (action?.type === 'block' && now >= action.at + animation.blockTravel) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#fff';
+      ctx.shadowColor = '#bae6fd';
+      ctx.shadowBlur = 8;
+      let last = point;
+      for (let i = 1; i <= 10; i++) {
+        const sample = specialShuttle(Math.max(action.at + animation.blockTravel, now - i * 9), scene);
+        ctx.globalAlpha = (11 - i) * .075;
+        ctx.lineWidth = (11 - i) * .7;
+        ctx.beginPath();
+        ctx.moveTo(last.x, last.y);
+        ctx.lineTo(sample.x, sample.y);
+        ctx.stroke();
+        last = sample;
+      }
+      ctx.restore();
+    }
+    else if (!action && t > 0) {
       ctx.strokeStyle = 'rgba(255,255,255,0.28)';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(tail.x, tail.y);
-      ctx.lineTo(x, y);
+      for (let i = 1; i <= 6; i++) {
+        const sample = getShuttlePosition(Math.max(0, t - .14 * (1 - i / 6)));
+        ctx.lineTo(sample.x, sample.y);
+      }
       ctx.stroke();
     }
 
@@ -1610,7 +1720,7 @@
     const facing = (action?.side ?? rally.from) === 'blue' ? 1 : -1;
     const vx = holding ? COURT.netX + facing * 8 - x : x - tail.x;
     const vy = holding ? COURT.netTopY - animation.netClearance - y : y - tail.y;
-    ctx.rotate(vx || vy ? Math.atan2(vy, vx) : facing === 1 ? 0 : Math.PI);
+    ctx.rotate(!action && t < 0 ? Math.PI / 2 : vx || vy ? Math.atan2(vy, vx) : facing === 1 ? 0 : Math.PI);
     ctx.fillStyle = '#f8fafc';
     ctx.beginPath();
     ctx.moveTo(-10, -5); ctx.lineTo(0, 0); ctx.lineTo(-10, 5);
@@ -1636,7 +1746,20 @@
       return;
     }
 
-    if (action.type === 'fall') return;
+    if (action.type === 'fall') {
+      const age = (now - action.at - fallDuration(action.whiff, animation)) / 280;
+      if (age < 0 || age >= 1) return;
+      const point = specialShuttle(now, scene);
+      ctx.save();
+      ctx.strokeStyle = '#fde68a';
+      ctx.globalAlpha = 1 - age;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(point.x, COURT.floorY, 6 + 36 * age, 2 + 8 * age, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
     const smash = action.type === 'smash';
     const impactAt = action.at + (smash ? animation.windup : animation.blockTravel);
     const elapsed = now - impactAt;
@@ -1644,7 +1767,7 @@
     const age = Math.max(0, elapsed - (smash ? animation.contactHold : 0)) / duration;
     if (elapsed < 0 || age >= 1) return;
     const x = action.side === 'blue' ? action.blueX : action.redX;
-    const point = contactPoint(x, action.side, smash ? animation.contactAngle : animation.blockAngle, smash ? animation.jumpHeight : 0);
+    const point = contactPoint(x, action.side, smash ? animation.contactAngle : animation.blockAngle, smash ? animation.jumpHeight : -COURT.defenseCrouch);
     const radius = 10 + age * (smash ? animation.impactRadius : animation.waveRadius);
     ctx.save();
     ctx.globalAlpha = 1 - age;
@@ -1652,6 +1775,14 @@
     ctx.shadowColor = ctx.strokeStyle;
     ctx.shadowBlur = smash ? 18 : 28;
     if (smash) {
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = i * Math.PI / 8;
+        const r = (i % 2 ? 6 : i % 4 ? 18 : 31) * (1 - age);
+        ctx.lineTo(point.x + r * Math.cos(a), point.y + r * Math.sin(a));
+      }
+      ctx.fill();
       ctx.lineWidth = 3;
       ctx.beginPath();
       for (let i = 0; i < 12; i++) {
