@@ -1103,8 +1103,8 @@
   }
 
   const players = {
-    blue: { x: 240, y: 455, vx: 0, targetX: 240, facing: 1, color: '#3b82f6', swing: 0, backswing: 0, whiffT: 0, jumpY: 0 },
-    red:  { x: 720, y: 455, vx: 0, targetX: 720, facing: -1, color: '#ef4444', swing: 0, backswing: 0, whiffT: 0, jumpY: 0 }
+    blue: { x: 240, y: 455, vx: 0, targetX: 240, facing: 1, color: '#3b82f6', swing: 0, backswing: 0, jumpY: 0 },
+    red:  { x: 720, y: 455, vx: 0, targetX: 720, facing: -1, color: '#ef4444', swing: 0, backswing: 0, jumpY: 0 }
   };
 
   const rally = {
@@ -1126,7 +1126,7 @@
     for (const [side, baseX] of [['blue', 240], ['red', 720]]) {
       const p = players[side];
       const x = keepPositions ? p.x : baseX;
-      Object.assign(p, { x, targetX: x, vx: 0, swing: 0, backswing: 0, whiffT: 0, jumpY: 0 });
+      Object.assign(p, { x, targetX: x, vx: 0, swing: 0, backswing: 0, jumpY: 0 });
     }
     hitFlash = null;
     if (keepPositions) {
@@ -1275,13 +1275,14 @@
     }
 
     const whiff = scene.action.whiff;
-    const miss = { x: x + facing * 39, y: COURT.floorY - 96 };
+    // The shuttle stays outside the arc of the overhead swing.
+    const miss = { x: x + facing * 89, y: COURT.floorY - animation.jumpHeight - 100 };
     const approach = whiff ? animation.missApproach : 0;
     if (elapsed < approach) return flight(start, miss, elapsed / approach, 48);
     const fallStart = whiff ? miss : start;
     const progress = clampProgress((elapsed - approach) / (whiff ? animation.missDrop : animation.defenseDrop));
     return {
-      x: fallStart.x - facing * animation.fallDrift * progress,
+      x: fallStart.x + facing * (whiff ? 1 : -1) * animation.fallDrift * progress,
       y: fallStart.y + (COURT.floorY - 4 - fallStart.y) * progress * progress
     };
   }
@@ -1292,28 +1293,29 @@
     actors.blue.x = blueX;
     actors.red.x = redX;
     for (const player of Object.values(actors)) {
-      player.swing = player.backswing = player.jumpY = player.whiffT = 0;
+      player.swing = player.backswing = player.jumpY = 0;
     }
     const p = actors[side];
-    if (type === 'smash') {
-      const defender = actors[scene.defender];
-      const preparation = clampProgress(elapsed / animation.windup);
-      const launch = clampProgress((preparation - 0.22) / 0.78);
-      p.x = attackerX + (p.x - attackerX) * launch;
-      defender.x = defenderX + (defender.x - defenderX) * preparation;
-      const release = elapsed - animation.windup - animation.contactHold;
+    if (type === 'smash' || whiff) {
+      const windup = whiff ? animation.missApproach : animation.windup;
+      const launch = clampProgress((elapsed / windup - .22) / .78);
+      if (!whiff) {
+        p.x = attackerX + (p.x - attackerX) * launch;
+        const defender = actors[scene.defender];
+        defender.x = defenderX + (defender.x - defenderX) * clampProgress(elapsed / windup);
+      }
+      // A missed smash follows through without contact freeze.
+      const release = elapsed - windup - (whiff ? 0 : animation.contactHold);
       p.jumpY = animation.jumpHeight * Math.sin(launch * Math.PI / 2) *
         (1 - clampProgress(release / animation.jumpLanding) ** 2);
       p.swing = (1 - clampProgress(release / 300)) ** 2;
-    } else if (type === 'fall' && whiff) {
-      p.whiffT = Math.sin(Math.PI * clampProgress(elapsed / fallDuration(true, animation)));
     }
   }
 
   function playActionSound(now) {
     if (!state.action) return;
     const { type, at, whiff, animation } = state.action;
-    const soundAt = at + (type === 'smash' ? animation.windup : type === 'block' ? animation.blockTravel : whiff ? animation.missApproach * 0.64 : animation.defenseDrop);
+    const soundAt = at + (type === 'smash' ? animation.windup : type === 'block' ? animation.blockTravel : whiff ? animation.missApproach * .9 : animation.defenseDrop * .24);
     if (type === 'fall' && now >= at + fallDuration(whiff, animation)) {
       if (lastActionSound !== 'floor' + at && now - at - fallDuration(whiff, animation) < 250) sfx.floor();
       lastActionSound = 'floor' + at;
@@ -1438,21 +1440,22 @@
     ctx.ellipse(x, COURT.floorY + 6, 26 - p.jumpY * .07, 7 - p.jumpY * .02, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Tilt during a missed swing
     ctx.translate(x, y);
-    if (p.whiffT > 0) ctx.rotate(dir * 0.24 * p.whiffT);
-
-    const attacking = action?.type === 'smash' && action.side === side;
-    const load = attacking ? clampProgress((now - action.at) / action.animation.windup) : 0;
     const animation = action?.animation;
     const elapsed = action ? now - action.at : 0;
+    const attacking = (action?.type === 'smash' || action?.whiff) && action.side === side;
+    const windup = attacking ? (action.whiff ? animation.missApproach : animation.windup) : 0;
+    const load = attacking ? clampProgress(elapsed / windup) : 0;
     const receiving = action?.type === 'smash' && !attacking;
     const blocking = action?.type === 'block' && action.side === side;
     const beaten = action?.type === 'fall' && !action.whiff && action.side === side;
+    const missTime = beaten ? clampProgress(elapsed / animation.defenseDrop) : 0;
+    // Dip the racket, then sweep upward as the shuttle slips underneath.
+    const scoop = Math.sin(Math.PI * clampProgress((missTime - .22) / .78));
     const lift = blocking ? clampProgress((elapsed - animation.blockTravel) / animation.blockReturn) : 0;
     const stance = receiving ? clampProgress(elapsed / animation.windup)
-      : blocking ? 1 - lift : beaten ? 1 - clampProgress(elapsed / animation.defenseDrop) : 0;
-    const landing = attacking ? clampProgress((elapsed - animation.windup - animation.contactHold - animation.jumpLanding) / 175) : 0;
+      : blocking ? 1 - lift : beaten ? 1 - missTime : 0;
+    const landing = attacking ? clampProgress((elapsed - windup - (action.whiff ? 0 : animation.contactHold) - animation.jumpLanding) / 175) : 0;
     const moving = !action && rally.to === side;
     const distance = moving ? p.targetX - rally.receiverStart : 0;
     const stride = moving ? clampProgress((rally.t - .06) / .8) : 0;
@@ -1461,7 +1464,7 @@
     const crouch = weight * (4 + 3 * Math.cos(2 * stepPhase)) + 11 * Math.sin(Math.PI * clampProgress(load / .28)) +
       8 * Math.sin(Math.PI * landing) + COURT.defenseCrouch * stance;
     const extension = attacking ? p.jumpY / Math.max(1, action.animation.jumpHeight) : 0;
-    const lean = attacking ? 0.39 * Math.sin(Math.PI * p.swing) - 0.28 * Math.sin(Math.PI * load) : 0;
+    const lean = attacking ? 0.39 * Math.sin(Math.PI * p.swing) - 0.28 * Math.sin(Math.PI * load) : .23 * scoop;
 
     // Legs
     ctx.strokeStyle = '#e2e8f0';
@@ -1495,27 +1498,20 @@
 
     // Racket arm angle: backswing (pull back) -> swing forward -> ready
     let armAngle = dir === 1 ? -0.45 : Math.PI + 0.45;
-    if (action?.side === side && action.type === 'smash' && elapsed < animation.windup) {
+    if (attacking && elapsed < windup) {
       const swing = clampProgress((load - 0.55) / 0.45) ** 2;
       const pull = Math.sin(Math.PI / 2 * clampProgress(load / .55));
       const angle = -.45 + (animation.backswingAngle + .45) * pull + (animation.contactAngle - animation.backswingAngle) * swing;
       armAngle = dir === 1 ? angle : Math.PI - angle;
-    } else if (action?.side === side && action.type === 'smash' && p.swing > 0) {
+    } else if (attacking && p.swing > 0) {
       const progress = 1 - p.swing;
       const angle = animation.contactAngle * p.swing - 0.45 * progress + 1.55 * Math.sin(progress * Math.PI);
       armAngle = dir === 1 ? angle : Math.PI - angle;
     } else if (receiving || blocking || beaten) {
       const angle = -.45 + (animation.blockAngle + .45) * stance - .55 * Math.sin(Math.PI * lift)
-        + (beaten ? .8 * Math.sin(Math.PI * stance) : 0);
+        + .48 * Math.sin(Math.PI * clampProgress(missTime / .22)) - 1.22 * scoop;
       armAngle = dir === 1 ? angle : Math.PI - angle;
     }
-    if (p.whiffT > 0) {
-      const wind = clampProgress(elapsed / animation.missApproach);
-      const sweep = clampProgress((wind - .54) / .46);
-      const recover = clampProgress((elapsed - animation.missApproach) / animation.missDrop);
-      armAngle += dir * (-1.25 * Math.sin(Math.PI * wind) + 1.12 * sweep * (1 - recover));
-    }
-
     if (!action) {
       const serving = rally.t < 0 && side === rally.from;
       let angle = -.45;
@@ -1546,14 +1542,14 @@
     const shoulderY = -66;
     ctx.save();
     ctx.translate(shoulderX, shoulderY);
-    if (attacking && p.swing > 0.22 && load > 0.88) {
+    if ((attacking && p.swing > 0.22 && load > 0.88) || (beaten && missTime > .23 && missTime < .6)) {
       ctx.save();
       ctx.scale(dir, 1);
       const angle = dir === 1 ? armAngle : Math.PI - armAngle;
-      ctx.strokeStyle = 'rgba(255,229,159,0.52)';
+      ctx.strokeStyle = action.type === 'fall' ? 'rgba(203,213,225,.48)' : 'rgba(255,229,159,0.52)';
       ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.arc(0, 0, 54, angle - 1.15, angle);
+      ctx.arc(0, 0, 54, angle + (beaten ? .92 : -1.15), angle, beaten);
       ctx.stroke();
       ctx.restore();
     }
