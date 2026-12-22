@@ -22,7 +22,7 @@
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100dvh; color: var(--text); background: var(--bg); }
   h1, h2, p { margin: 0; }
-  button, input { font: inherit; }
+  button, input, select { font: inherit; }
   button { cursor: pointer; }
   :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
   [hidden] { display: none !important; }
@@ -121,6 +121,24 @@
   .q-tag { color: #93c5fd; font-size: .875rem; font-weight: 750; }
   .defense-clock { color: #fca5a5; font-size: .875rem; font-weight: 750; font-variant-numeric: tabular-nums; }
   .q-tag[data-phase="idle"] { color: #cbd5e1; }
+  .q-tag:is([data-phase="smash"], [data-phase="landing"]) {
+    width: 100%;
+    text-align: center;
+    font-size: clamp(26px, 5vw, 36px);
+    font-weight: 900;
+    color: #4ade80;
+  }
+  .q-tag[data-phase="landing"] { color: var(--red); }
+  @media (prefers-reduced-motion: no-preference) {
+    .q-tag:is([data-phase="smash"], [data-phase="landing"]) {
+      animation: answer-pop 160ms ease-out;
+    }
+  }
+  @keyframes answer-pop {
+    from { transform: scale(.75); }
+    70% { transform: scale(1.1); }
+    to { transform: scale(1); }
+  }
   .q-tag:is([data-phase="defense"], [data-phase="revealed"]) { color: #fca5a5; }
   .q-title { font-size: clamp(18px, 4vw, 24px); line-height: 1.42; overflow-wrap: anywhere; }
   .q-title:empty { display: none; }
@@ -135,6 +153,28 @@
   dialog { width: min(100% - 28px, 400px); max-height: calc(100% - 28px); color: var(--text); }
   dialog::backdrop { background: rgb(15 23 42 / .88); }
   #winner-score { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  #animation-editor { width: min(100% - 24px, 980px); }
+  .editor-layout { display: grid; gap: 16px; align-items: start; }
+  .editor-preview { min-width: 0; }
+  .editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .editor-toolbar label { display: grid; flex: 1; gap: 4px; }
+  .editor-toolbar select { min-height: 44px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; }
+  .editor-fields { display: grid; gap: 8px; min-width: 0; }
+  .editor-fields details { background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 0 10px; }
+  .editor-fields summary { min-height: 44px; display: list-item; padding: 10px 0; cursor: pointer; font-weight: 700; }
+  .editor-field { display: grid; grid-template-columns: minmax(0, 1fr) 84px; align-items: center; gap: 8px; padding-bottom: 8px; }
+  .editor-field input { padding-inline: 7px; font-variant-numeric: tabular-nums; }
+  #animation-timeline { min-height: 32px; padding: 0; accent-color: var(--blue); }
+  #animation-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #animation-feedback:empty { display: none; }
+
+  @media (min-width: 720px) {
+    .editor-layout { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+    .editor-preview { position: sticky; top: 0; }
+  }
+  @media (max-width: 719px) and (min-height: 650px) {
+    .editor-preview { position: sticky; top: 0; z-index: 1; padding-bottom: 8px; background: var(--panel); }
+  }
 
   @media (min-width: 720px) {
     .match-layout { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; }
@@ -166,6 +206,7 @@
         <p id="join-feedback" class="feedback" role="status"></p>
       </form>
       <button class="btn" id="btn-start-test">單人測試</button>
+      <button class="btn" id="btn-edit-animation">動畫編輯器</button>
     </div>
   </section>
 
@@ -258,8 +299,53 @@
         </div>
       </div>
     </div>
+    <button class="btn" id="btn-edit-animation-game">動畫編輯器</button>
     <button class="btn" id="btn-leave-game">離開房間</button>
     <form method="dialog"><button class="btn primary">完成</button></form>
+  </div>
+</dialog>
+
+<dialog class="panel" id="animation-editor" aria-labelledby="animation-editor-title">
+  <div class="stack">
+    <header class="row">
+      <h2 id="animation-editor-title">動畫編輯器</h2>
+      <form method="dialog"><button class="btn">關閉</button></form>
+    </header>
+    <div class="editor-layout">
+      <section class="editor-preview stack" aria-label="動畫預覽">
+        <div class="editor-toolbar">
+          <label class="field-label">預覽動作
+            <select id="animation-clip">
+              <option value="block">扣殺與擋球</option>
+              <option value="miss">防守失敗</option>
+              <option value="whiff">搶答揮空</option>
+            </select>
+          </label>
+          <label class="field-label">進攻方
+            <select id="animation-side"><option value="blue">藍方</option><option value="red">紅方</option></select>
+          </label>
+        </div>
+        <div class="arena-wrap">
+          <canvas id="animation-canvas" width="960" height="540" role="img" aria-label="羽球動畫即時預覽"></canvas>
+        </div>
+        <label class="row field-label" for="animation-timeline">
+          <span>時間軸</span><output id="animation-time" for="animation-timeline"></output>
+        </label>
+        <input id="animation-timeline" type="range" min="0" max="1" value="0" step="1" />
+        <div class="editor-toolbar">
+          <button class="btn primary" id="btn-animation-play">播放</button>
+          <button class="btn" id="btn-animation-restart">回到開頭</button>
+        </div>
+      </section>
+      <section class="stack" aria-label="動畫參數">
+        <div class="editor-fields" id="animation-fields"></div>
+        <div class="editor-toolbar">
+          <button class="btn primary" id="btn-animation-save">儲存到單人測試</button>
+          <button class="btn" id="btn-animation-reset">恢復預設值</button>
+        </div>
+        <p class="subtle" id="animation-feedback" role="status"></p>
+      </section>
+    </div>
   </div>
 </dialog>
 
@@ -467,6 +553,11 @@
     clearTimeout(joinTimer);
     state.connected = true;
     Object.assign(state, data.match);
+    if (state.action && !state.action.animation) {
+      const action = state.action;
+      action.animation = DEFAULT_ANIMATION;
+      action.attackerX = action.side === 'blue' ? action.blueX : action.redX;
+    }
     if (state.started && (newMatch || previousAction && !state.action)) resetRally(state.serveSide, previousAction?.type === 'block');
     if (joining) waitingForEntry = state.started;
     renderLobby();
@@ -492,6 +583,7 @@
 
     state.roomCode = code;
     state.isHost = isHost;
+    roomAnimation = DEFAULT_ANIMATION;
     state.connected = isHost;
     state.targetScore = selectedTarget;
     state.usedNormal = [];
@@ -525,6 +617,7 @@
     Object.assign(state, { isHost: false, isTesting: false, connected: false, started: false, myRole: null, roomCode: '', action: null, phaseEndsAt: 0 });
     $('settings-panel').close();
     $('winner-overlay').close();
+    $('animation-editor').close();
     showScreen('title');
     $('join-feedback').textContent = message;
     if (message) $('input-room-code').focus();
@@ -730,16 +823,15 @@
     } else if (index !== state.currentQ.a) {
       startFall(side, index, !defending);
     } else if (defending) {
-      setAction('block', side, 'block', BLOCK.travel + BLOCK.returnFlight);
+      const animation = state.action.animation;
+      setAction('block', side, 'block', blockDuration(animation));
     } else {
       state.defender = opponent;
       const defenseMs = 3000 + Math.max(0, now - state.buzzStartedAt);
-      const defenderX = players[opponent].x;
-      const readyX = opponent === 'blue' ? Math.min(defenderX, 365) : Math.max(defenderX, 595);
-      setAction('smash', side, 'smash', SMASH.windup + SMASH.contactHold + SMASH.toRacket, {
+      const animation = matchAnimation();
+      setAction('smash', side, 'smash', smashDuration(animation), {
         defenseMs,
-        defenderX,
-        [opponent + 'X']: readyX
+        ...smashPositions(side, players.blue.x, players.red.x, animation)
       });
     }
   }
@@ -750,6 +842,7 @@
     const start = previous ? specialShuttle(now) : getShuttlePosition();
     state.action = {
       type, side, at: now, start,
+      animation: previous?.animation ?? matchAnimation(),
       blueX: previous?.blueX ?? players.blue.x,
       redX: previous?.redX ?? players.red.x,
       ...details
@@ -762,7 +855,8 @@
   function startFall(side, selectedIdx, whiff) {
     state.selectedIdx = selectedIdx;
     state.serveSide = side === 'blue' ? 'red' : 'blue';
-    setAction('fall', side, 'landing', whiff ? FALL.whiffFlight : FALL.drop, { whiff });
+    const animation = state.action?.animation ?? matchAnimation();
+    setAction('fall', side, 'landing', fallDuration(whiff, animation), { whiff });
   }
 
   function advancePhase() {
@@ -788,7 +882,7 @@
       state.lastEvent = `${teamName(state.serveSide)}得 1 分`;
       state.phase = 'revealed';
       checkWin();
-      state.phaseEndsAt = state.phase === 'gameover' ? 0 : now + FALL.servePause;
+      state.phaseEndsAt = state.phase === 'gameover' ? 0 : now + state.action.animation.servePause;
     } else {
       const saved = state.phase === 'block';
       const side = saved ? state.action.side : state.serveSide;
@@ -852,10 +946,10 @@
     const labels = {
       idle: state.lastEvent || (canControl ? '' : state.isTesting ? '切換至主持人即可出題' : '等待房主出題'),
       buzz: '搶答',
-      smash: '',
+      smash: '正確！',
       defense: `${teamName(state.defender)}防守`,
       block: '',
-      landing: '',
+      landing: state.action?.whiff ? '錯誤！' : '',
       revealed: state.lastEvent,
       gameover: ''
     };
@@ -915,17 +1009,70 @@
     netBottomY: 455
   };
 
-  const SMASH = {
-    windup: 240,
-    contactHold: 95,
-    toRacket: 245,
-    jumpHeight: 54,
-    contactAngle: -0.95,
-    backswingAngle: -2.1
-  };
+  const ANIMATION_FIELDS = [
+    ['扣殺', [
+      ['windup', '起跳與引拍（ms）', 240, 80, 700, 5],
+      ['contactHold', '擊球定格（ms）', 95, 0, 400, 5],
+      ['toRacket', '扣殺飛行（ms）', 185, 80, 750, 5],
+      ['jumpHeight', '起跳高度（px）', 92, 0, 145, 1],
+      ['jumpLanding', '落地時間（ms）', 285, 100, 700, 5],
+      ['backswingAngle', '引拍角度（rad）', -2.1, -3, -1, 0.05],
+      ['contactAngle', '擊球角度（rad）', -0.95, -1.5, -0.45, 0.05],
+      ['netClearance', '過網高度（px）', 25, 8, 75, 1]
+    ]],
+    ['防守與擋球', [
+      ['racketGap', '拍前減速距離（px）', 42, 12, 90, 1],
+      ['creep', '等待作答時前進（%）', 85, 0, 95, 1],
+      ['blockTravel', '接拍時間（ms）', 165, 50, 500, 5],
+      ['blockReturn', '擋回飛行（ms）', 440, 150, 1000, 5],
+      ['blockAngle', '擋球角度（rad）', -0.52, -1.2, -0.12, 0.01],
+      ['blockArc', '擋回弧高（px）', 125, 55, 185, 5],
+      ['waveRadius', '白色波紋擴散（px）', 100, 0, 200, 1],
+      ['waveDuration', '波紋時間（ms）', 300, 50, 650, 5]
+    ]],
+    ['揮空與落地', [
+      ['missApproach', '揮空前球路（ms）', 235, 60, 500, 5],
+      ['missDrop', '揮空後落地（ms）', 335, 100, 600, 5],
+      ['defenseDrop', '防守失敗落地（ms）', 310, 100, 650, 5],
+      ['fallDrift', '落地前偏移（px）', 20, 0, 70, 1],
+      ['servePause', '落地後停頓（ms）', 800, 0, 2000, 10]
+    ]],
+    ['火焰與擊球特效', [
+      ['trailDuration', '火焰尾跡（ms）', 68, 0, 150, 1],
+      ['trailWidth', '火焰線寬（px）', 9, 1, 24, 1],
+      ['trailGlow', '火焰光暈（px）', 16, 0, 45, 1],
+      ['sparks', '火星數量', 7, 0, 18, 1],
+      ['impactRadius', '擊球光圈擴散（px）', 48, 0, 120, 1]
+    ]]
+  ];
+  const animationFields = ANIMATION_FIELDS.flatMap(([, fields]) => fields);
+  const DEFAULT_ANIMATION = Object.freeze(Object.fromEntries(
+    animationFields.map(([key, , value]) => [key, value])
+  ));
+  const ANIMATION_STORAGE_KEY = 'badminton.animation.v1';
 
-  const BLOCK = { travel: 165, returnFlight: 440, angle: -0.52 };
-  const FALL = { drop: 310, whiffFlight: 570, servePause: 800 };
+  function normalizeAnimation(values) {
+    return Object.fromEntries(animationFields.map(([key, , fallback, min, max, step]) => {
+      const value = values?.[key];
+      const clipped = Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+      return [key, Number((min + Math.round((clipped - min) / step) * step).toFixed(3))];
+    }));
+  }
+
+  function loadAnimation() {
+    try {
+      return normalizeAnimation(JSON.parse(localStorage.getItem(ANIMATION_STORAGE_KEY)));
+    } catch {
+      return { ...DEFAULT_ANIMATION };
+    }
+  }
+
+  let savedAnimation = loadAnimation();
+  let roomAnimation = DEFAULT_ANIMATION;
+
+  function matchAnimation() {
+    return state.isTesting ? savedAnimation : roomAnimation;
+  }
 
   const players = {
     blue: { x: 240, y: 455, vx: 0, targetX: 240, facing: 1, color: '#3b82f6', swing: 0, backswing: 0, whiffT: 0, jumpY: 0 },
@@ -1033,68 +1180,98 @@
     };
   }
 
-  function specialShuttle(now) {
-    const { type, side, at, start, blueX, redX } = state.action;
+  function smashDuration(animation) {
+    return animation.windup + animation.contactHold + animation.toRacket;
+  }
+
+  function fallDuration(whiff, animation) {
+    return whiff ? animation.missApproach + animation.missDrop : animation.defenseDrop;
+  }
+
+  function blockDuration(animation) {
+    return animation.blockTravel + Math.max(animation.blockReturn, animation.waveDuration);
+  }
+
+  function smashPositions(side, blueX, redX, animation) {
+    const reach = angle => 10 + 54 * Math.cos(angle);
+    const blueAttacks = side === 'blue';
+    const attackerX = blueAttacks ? blueX : redX;
+    const defenderX = blueAttacks ? redX : blueX;
+    const attackClearance = 32 + reach(animation.contactAngle);
+    const defenseClearance = Math.max(115, 16 + animation.racketGap + reach(animation.blockAngle));
+    return {
+      attackerX,
+      defenderX,
+      blueX: Math.min(blueX + (blueAttacks ? 32 : 0), COURT.netX - (blueAttacks ? attackClearance : defenseClearance)),
+      redX: Math.max(redX - (blueAttacks ? 0 : 32), COURT.netX + (blueAttacks ? defenseClearance : attackClearance))
+    };
+  }
+
+  function specialShuttle(now, scene = state) {
+    const { type, side, at, start, blueX, redX, animation } = scene.action;
     const x = side === 'blue' ? blueX : redX;
     const otherX = side === 'blue' ? redX : blueX;
     const elapsed = Math.max(0, now - at);
     const facing = side === 'blue' ? 1 : -1;
     if (type === 'smash') {
-      const contact = contactPoint(x, side, SMASH.contactAngle, SMASH.jumpHeight);
-      if (elapsed < SMASH.windup) return interpolate(start, contact, elapsed / SMASH.windup, 44);
-      const net = { x: COURT.netX + facing * 8, y: COURT.netTopY - 25 };
-      const target = contactPoint(otherX, state.defender, BLOCK.angle);
-      const nearRacket = { x: target.x - facing * 42, y: target.y - 14 };
-      const flightTime = elapsed - SMASH.windup - SMASH.contactHold;
-      if (flightTime < SMASH.toRacket) {
-        const progress = clampProgress(flightTime / SMASH.toRacket);
+      const contact = contactPoint(x, side, animation.contactAngle, animation.jumpHeight);
+      if (elapsed < animation.windup) return interpolate(start, contact, elapsed / animation.windup, 44);
+      const net = { x: COURT.netX + facing * 8, y: COURT.netTopY - animation.netClearance };
+      const target = contactPoint(otherX, scene.defender, animation.blockAngle);
+      const nearRacket = { x: target.x - facing * animation.racketGap, y: target.y - 14 };
+      const flightTime = elapsed - animation.windup - animation.contactHold;
+      if (flightTime < animation.toRacket) {
+        const travel = clampProgress(flightTime / animation.toRacket);
+        const progress = travel * (1.35 - 0.35 * travel);
         const netProgress = (net.x - contact.x) / (nearRacket.x - contact.x);
         return progress < netProgress
           ? interpolate(contact, net, progress / netProgress)
           : interpolate(net, nearRacket, (progress - netProgress) / (1 - netProgress));
       }
-      const progress = state.phase === 'defense'
-        ? clampProgress(1 - (state.phaseEndsAt - now) / state.action.defenseMs)
+      const progress = scene.phase === 'defense'
+        ? clampProgress(1 - (scene.phaseEndsAt - now) / scene.action.defenseMs)
         : 0;
-      return interpolate(nearRacket, target, 0.85 * progress);
+      return interpolate(nearRacket, target, animation.creep / 100 * progress);
     }
 
     if (type === 'block') {
-      const contact = contactPoint(x, side, BLOCK.angle);
-      if (elapsed < BLOCK.travel) return interpolate(start, contact, elapsed / BLOCK.travel);
+      const contact = contactPoint(x, side, animation.blockAngle);
+      if (elapsed < animation.blockTravel) return interpolate(start, contact, elapsed / animation.blockTravel);
       const target = { x: otherX + facing * -24, y: COURT.floorY - 108 };
-      return interpolate(contact, target, clampProgress((elapsed - BLOCK.travel) / BLOCK.returnFlight), 125);
+      return interpolate(contact, target, clampProgress((elapsed - animation.blockTravel) / animation.blockReturn), animation.blockArc);
     }
 
-    const whiff = state.action.whiff;
+    const whiff = scene.action.whiff;
     const miss = { x: x + facing * 39, y: COURT.floorY - 96 };
-    const approach = whiff ? 235 : 0;
+    const approach = whiff ? animation.missApproach : 0;
     if (elapsed < approach) return interpolate(start, miss, elapsed / approach, 48);
     const fallStart = whiff ? miss : start;
-    const progress = clampProgress((elapsed - approach) / (whiff ? FALL.whiffFlight - approach : FALL.drop));
+    const progress = clampProgress((elapsed - approach) / (whiff ? animation.missDrop : animation.defenseDrop));
     return {
-      x: fallStart.x - facing * 20 * progress,
+      x: fallStart.x - facing * animation.fallDrift * progress,
       y: fallStart.y + (COURT.floorY - 4 - fallStart.y) * progress * progress
     };
   }
 
-  function updateActionPose(now) {
-    const { type, side, at, blueX, redX, whiff, defenderX } = state.action;
+  function updateActionPose(now, scene = state, actors = players) {
+    const { type, side, at, blueX, redX, whiff, attackerX, defenderX, animation } = scene.action;
     const elapsed = Math.max(0, now - at);
-    players.blue.x = blueX;
-    players.red.x = redX;
-    for (const player of Object.values(players)) {
+    actors.blue.x = blueX;
+    actors.red.x = redX;
+    for (const player of Object.values(actors)) {
       player.swing = player.backswing = player.jumpY = player.whiffT = 0;
     }
-    const p = players[side];
+    const p = actors[side];
     if (type === 'smash') {
-      const defender = players[state.defender];
-      const preparation = clampProgress(elapsed / SMASH.windup);
+      const defender = actors[scene.defender];
+      const preparation = clampProgress(elapsed / animation.windup);
+      const launch = clampProgress((preparation - 0.22) / 0.78);
+      p.x = attackerX + (p.x - attackerX) * launch;
       defender.x = defenderX + (defender.x - defenderX) * preparation;
-      const release = elapsed - SMASH.windup - SMASH.contactHold;
-      p.jumpY = SMASH.jumpHeight * Math.sin(preparation * Math.PI / 2) *
-        (1 - clampProgress(release / 285));
-      p.swing = 1 - clampProgress(release / 270);
+      const release = elapsed - animation.windup - animation.contactHold;
+      p.jumpY = animation.jumpHeight * Math.sin(launch * Math.PI / 2) *
+        (1 - clampProgress(release / animation.jumpLanding));
+      p.swing = (1 - clampProgress(release / 300)) ** 2;
     } else if (type === 'fall' && whiff) {
       p.whiffT = 0.55 * (1 - clampProgress((elapsed - 150) / 370));
     }
@@ -1102,8 +1279,8 @@
 
   function playActionSound(now) {
     if (!state.action) return;
-    const { type, at, whiff } = state.action;
-    const soundAt = at + (type === 'smash' ? SMASH.windup : type === 'block' ? BLOCK.travel : whiff ? 150 : FALL.drop);
+    const { type, at, whiff, animation } = state.action;
+    const soundAt = at + (type === 'smash' ? animation.windup : type === 'block' ? animation.blockTravel : whiff ? animation.missApproach * 0.64 : animation.defenseDrop);
     const key = type + at;
     if (key === lastActionSound || now < soundAt) return;
     lastActionSound = key;
@@ -1128,6 +1305,7 @@
         draw(now);
       }
     }
+    if (previewPlaying) advancePreview(ts);
     requestAnimationFrame(loop);
   }
 
@@ -1176,7 +1354,7 @@
     }
   }
 
-  function drawCourt() {
+  function drawCourt(ctx) {
     // Background arena
     const bg = ctx.createLinearGradient(0, 0, 0, 540);
     bg.addColorStop(0, '#0f172a');
@@ -1219,8 +1397,8 @@
     ctx.stroke();
   }
 
-  function drawPlayer(side, now) {
-    const p = players[side];
+  function drawPlayer(ctx, side, now, actors, action) {
+    const p = actors[side];
     const dir = p.facing;
     const x = p.x;
     const y = p.y - p.jumpY;
@@ -1236,15 +1414,27 @@
     ctx.translate(x, y);
     if (p.whiffT > 0) ctx.rotate(dir * 0.28 * Math.sin(p.whiffT * 10));
 
+    const attacking = action?.type === 'smash' && action.side === side;
+    const load = attacking ? clampProgress((now - action.at) / action.animation.windup) : 0;
+    const crouch = Math.sin(Math.PI * clampProgress(load / 0.44)) * 11;
+    const extension = attacking ? p.jumpY / Math.max(1, action.animation.jumpHeight) : 0;
+    const lean = attacking ? 0.39 * Math.sin(Math.PI * p.swing) - 0.28 * Math.sin(Math.PI * load) : 0;
+
     // Legs
     ctx.strokeStyle = '#e2e8f0';
     ctx.lineWidth = 7;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-6, -34); ctx.lineTo(-14, 0);
-    ctx.moveTo(6, -34); ctx.lineTo(14, 0);
+    for (const leg of [-1, 1]) {
+      ctx.moveTo(dir * leg * 6, -34 + crouch);
+      ctx.lineTo(dir * (leg * 10 + crouch + extension * 9), -17 + crouch / 2 - extension * 5);
+      ctx.lineTo(dir * (leg * 14 - extension * 14), -extension * (leg === 1 ? 6 : 17));
+    }
     ctx.stroke();
 
+    ctx.translate(0, crouch - 34);
+    ctx.rotate(dir * lean);
+    ctx.translate(0, 34);
     // Jersey torso
     ctx.fillStyle = p.color;
     ctx.beginPath();
@@ -1259,18 +1449,18 @@
 
     // Racket arm angle: backswing (pull back) -> swing forward -> ready
     let armAngle = dir === 1 ? -0.45 : Math.PI + 0.45;
-    const action = state.action;
+    const animation = action?.animation;
     const elapsed = action ? now - action.at : 0;
-    if (action?.side === side && action.type === 'smash' && elapsed < SMASH.windup) {
-      const swing = clampProgress((elapsed / SMASH.windup - 0.55) / 0.45);
-      const angle = SMASH.backswingAngle + (SMASH.contactAngle - SMASH.backswingAngle) * swing;
+    if (action?.side === side && action.type === 'smash' && elapsed < animation.windup) {
+      const swing = clampProgress((load - 0.55) / 0.45) ** 2;
+      const angle = animation.backswingAngle + (animation.contactAngle - animation.backswingAngle) * swing;
       armAngle = dir === 1 ? angle : Math.PI - angle;
     } else if (action?.side === side && action.type === 'smash' && p.swing > 0) {
       const progress = 1 - p.swing;
-      const angle = SMASH.contactAngle * p.swing - 0.45 * progress + 1.55 * Math.sin(progress * Math.PI);
+      const angle = animation.contactAngle * p.swing - 0.45 * progress + 1.55 * Math.sin(progress * Math.PI);
       armAngle = dir === 1 ? angle : Math.PI - angle;
     } else if (action?.side === side && action.type === 'block') {
-      const angle = BLOCK.angle + Math.sin(clampProgress((elapsed - BLOCK.travel) / 240) * Math.PI) * 0.65;
+      const angle = animation.blockAngle + Math.sin(clampProgress((elapsed - animation.blockTravel) / 240) * Math.PI) * 0.65;
       armAngle = dir === 1 ? angle : Math.PI - angle;
     } else if (p.backswing > 0) {
       armAngle += (dir === 1 ? -1 : 1) * 1.15 * p.backswing;
@@ -1285,6 +1475,17 @@
     const shoulderY = -66;
     ctx.save();
     ctx.translate(shoulderX, shoulderY);
+    if (attacking && p.swing > 0.22 && load > 0.88) {
+      ctx.save();
+      ctx.scale(dir, 1);
+      const angle = dir === 1 ? armAngle : Math.PI - armAngle;
+      ctx.strokeStyle = 'rgba(255,229,159,0.52)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 54, angle - 1.15, angle);
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.rotate(armAngle);
     // Arm
     ctx.strokeStyle = '#fde68a';
@@ -1310,7 +1511,7 @@
     ctx.restore();
   }
 
-  function drawNet() {
+  function drawNet(ctx) {
     const nx = COURT.netX;
     const topY = COURT.netTopY;
     const botY = COURT.netBottomY + 12;
@@ -1346,7 +1547,7 @@
     return interpolate({ x: rally.startX, y: rally.startY }, { x: rally.endX, y: rally.endY }, t, rally.arcH);
   }
 
-  function drawBurningTrail(tail, head, now) {
+  function drawBurningTrail(ctx, tail, head, now, animation) {
     const dx = head.x - tail.x;
     const dy = head.y - tail.y;
     const length = Math.hypot(dx, dy);
@@ -1360,16 +1561,16 @@
     gradient.addColorStop(1, '#fff4b3');
     ctx.strokeStyle = gradient;
     ctx.shadowColor = '#f97316';
-    ctx.shadowBlur = 16;
-    ctx.lineWidth = 9;
+    ctx.shadowBlur = animation.trailGlow;
+    ctx.lineWidth = animation.trailWidth;
     ctx.beginPath();
     ctx.moveTo(tail.x, tail.y);
     ctx.lineTo(head.x, head.y);
     ctx.stroke();
 
     ctx.shadowBlur = 0;
-    for (let i = 1; i <= 7; i++) {
-      const progress = i / 8;
+    for (let i = 1; i <= animation.sparks; i++) {
+      const progress = i / (animation.sparks + 1);
       const point = interpolate(tail, head, progress);
       const flicker = Math.sin(i * 6.7 + now / 55) * (1 - progress) * 18;
       ctx.fillStyle = i % 2 ? '#fb923c' : '#fcd34d';
@@ -1381,18 +1582,19 @@
     ctx.restore();
   }
 
-  function drawShuttlecock(now) {
+  function drawShuttlecock(ctx, now, scene) {
     const t = Math.min(1, rally.t);
-    const action = state.action;
-    const point = action ? specialShuttle(now) : getShuttlePosition(t);
-    const release = action?.type === 'smash' ? action.at + SMASH.windup + SMASH.contactHold : 0;
+    const action = scene.action;
+    const animation = action?.animation;
+    const point = action ? specialShuttle(now, scene) : getShuttlePosition(t);
+    const release = action?.type === 'smash' ? action.at + animation.windup + animation.contactHold : 0;
     const burning = release > 0 && now > release;
-    const holding = release > 0 && now >= release - SMASH.contactHold && now <= release;
+    const holding = release > 0 && now >= release - animation.contactHold && now <= release;
     const tail = action
-      ? specialShuttle(burning ? Math.max(release, now - (state.phase === 'defense' ? 620 : 48)) : now - 40)
+      ? specialShuttle(burning ? Math.max(release, now - (scene.phase === 'defense' ? animation.trailDuration * (620 / 48) : animation.trailDuration)) : now - 40, scene)
       : getShuttlePosition(Math.max(0, t - 0.14));
     const { x, y } = point;
-    if (burning) drawBurningTrail(tail, point, now);
+    if (burning) drawBurningTrail(ctx, tail, point, now, animation);
     else if (!action && rally.mode === 'buzz') {
       ctx.strokeStyle = 'rgba(255,255,255,0.28)';
       ctx.lineWidth = 3;
@@ -1407,7 +1609,7 @@
     ctx.translate(x, y);
     const facing = (action?.side ?? rally.from) === 'blue' ? 1 : -1;
     const vx = holding ? COURT.netX + facing * 8 - x : x - tail.x;
-    const vy = holding ? COURT.netTopY - 25 - y : y - tail.y;
+    const vy = holding ? COURT.netTopY - animation.netClearance - y : y - tail.y;
     ctx.rotate(vx || vy ? Math.atan2(vy, vx) : facing === 1 ? 0 : Math.PI);
     ctx.fillStyle = '#f8fafc';
     ctx.beginPath();
@@ -1420,8 +1622,9 @@
     ctx.restore();
   }
 
-  function drawImpact(now) {
-    const action = state.action;
+  function drawImpact(ctx, now, scene) {
+    const action = scene.action;
+    const animation = action?.animation;
     if (!action) {
       if (!hitFlash) return;
       ctx.strokeStyle = `rgba(253,224,71,${hitFlash.life * 4})`;
@@ -1435,18 +1638,30 @@
 
     if (action.type === 'fall') return;
     const smash = action.type === 'smash';
-    const impactAt = action.at + (smash ? SMASH.windup : BLOCK.travel);
+    const impactAt = action.at + (smash ? animation.windup : animation.blockTravel);
     const elapsed = now - impactAt;
-    if (elapsed < 0 || elapsed >= 300) return;
-    const age = Math.max(0, elapsed - (smash ? SMASH.contactHold : 0)) / (smash ? 205 : 300);
+    const duration = smash ? 205 : animation.waveDuration;
+    const age = Math.max(0, elapsed - (smash ? animation.contactHold : 0)) / duration;
+    if (elapsed < 0 || age >= 1) return;
     const x = action.side === 'blue' ? action.blueX : action.redX;
-    const point = contactPoint(x, action.side, smash ? SMASH.contactAngle : BLOCK.angle, smash ? SMASH.jumpHeight : 0);
-    const radius = 10 + age * (smash ? 48 : 100);
+    const point = contactPoint(x, action.side, smash ? animation.contactAngle : animation.blockAngle, smash ? animation.jumpHeight : 0);
+    const radius = 10 + age * (smash ? animation.impactRadius : animation.waveRadius);
     ctx.save();
     ctx.globalAlpha = 1 - age;
     ctx.strokeStyle = smash ? '#fde68a' : '#ffffff';
     ctx.shadowColor = ctx.strokeStyle;
     ctx.shadowBlur = smash ? 18 : 28;
+    if (smash) {
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let i = 0; i < 12; i++) {
+        const angle = i * Math.PI / 6;
+        const length = radius + (i % 2 ? 12 : 28) * (1 - age);
+        ctx.moveTo(point.x + radius * Math.cos(angle), point.y + radius * Math.sin(angle));
+        ctx.lineTo(point.x + length * Math.cos(angle), point.y + length * Math.sin(angle));
+      }
+      ctx.stroke();
+    }
     ctx.lineWidth = smash ? 4 : 6;
     ctx.beginPath();
     ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
@@ -1458,14 +1673,180 @@
     ctx.restore();
   }
 
-  function draw(now = Date.now()) {
-    drawCourt();
-    drawPlayer('blue', now);
-    drawNet();
-    drawPlayer('red', now);
-    drawShuttlecock(now);
-    drawImpact(now);
+  function draw(now = Date.now(), context = ctx, scene = state, actors = players) {
+    drawCourt(context);
+    drawPlayer(context, 'blue', now, actors, scene.action);
+    drawNet(context);
+    drawPlayer(context, 'red', now, actors, scene.action);
+    drawShuttlecock(context, now, scene);
+    drawImpact(context, now, scene);
   }
+
+  const editor = $('animation-editor');
+  const previewContext = $('animation-canvas').getContext('2d');
+  const previewActors = { blue: { ...players.blue }, red: { ...players.red } };
+  const timeline = $('animation-timeline');
+  const animationInputs = new Map();
+  let animationDraft = { ...savedAnimation };
+  let previewStages = [];
+  let previewDuration = 1;
+  let previewTime = 0;
+  let previewPlaying = false;
+  let previewStarted = 0;
+
+  function buildPreview() {
+    const clip = $('animation-clip').value;
+    const side = $('animation-side').value;
+    const defender = side === 'blue' ? 'red' : 'blue';
+    const animation = animationDraft;
+    const start = { x: side === 'blue' ? 410 : 550, y: 235 };
+    const first = { at: 0, side, start, blueX: 240, redX: 720, animation };
+    if (clip === 'whiff') {
+      previewStages = [{ at: 0, action: { ...first, type: 'fall', whiff: true } }];
+      previewDuration = fallDuration(true, animation) + animation.servePause;
+    } else {
+      const smash = { ...first, type: 'smash', defenseMs: 3000, ...smashPositions(side, 240, 720, animation) };
+      const defenseAt = smashDuration(animation);
+      const defense = { at: defenseAt, action: smash, phase: 'defense', defender, phaseEndsAt: defenseAt + smash.defenseMs };
+      const blocks = clip === 'block';
+      const finishAt = defenseAt + (blocks ? 1250 : smash.defenseMs);
+      const finish = {
+        ...first, at: finishAt, side: defender, type: blocks ? 'block' : 'fall',
+        blueX: smash.blueX, redX: smash.redX, start: specialShuttle(finishAt, defense)
+      };
+      previewStages = [
+        { at: 0, action: smash, defender, phase: 'smash' },
+        defense,
+        { at: finishAt, action: finish }
+      ];
+      previewDuration = finishAt + (blocks ? blockDuration(animation) + 200 : fallDuration(false, animation) + animation.servePause);
+    }
+    timeline.max = previewDuration;
+  }
+
+  function renderPreview() {
+    const scene = previewStages.findLast(stage => stage.at <= previewTime);
+    updateActionPose(previewTime, scene, previewActors);
+    draw(previewTime, previewContext, scene, previewActors);
+    timeline.value = Math.round(previewTime);
+    const seconds = (previewTime / 1000).toFixed(2);
+    $('animation-time').textContent = `${seconds} / ${(previewDuration / 1000).toFixed(2)} 秒`;
+    timeline.setAttribute('aria-valuetext', `${seconds} 秒`);
+  }
+
+  function setPreviewPlaying(playing) {
+    previewPlaying = playing;
+    $('btn-animation-play').textContent = playing ? '暫停' : '播放';
+    if (playing) previewStarted = performance.now() - previewTime;
+  }
+
+  function advancePreview(now) {
+    if (!editor.open) {
+      setPreviewPlaying(false);
+      return;
+    }
+    previewTime = Math.min(previewDuration, Math.max(0, now - previewStarted));
+    renderPreview();
+    if (previewTime === previewDuration) setPreviewPlaying(false);
+  }
+
+  function updatePreviewSettings() {
+    const progress = previewTime / previewDuration;
+    buildPreview();
+    previewTime = progress * previewDuration;
+    if (previewPlaying) previewStarted = performance.now() - previewTime;
+    renderPreview();
+    $('animation-feedback').textContent = '預覽已更新，套用前請儲存。';
+  }
+
+  for (const [group, fields] of ANIMATION_FIELDS) {
+    const details = document.createElement('details');
+    const heading = document.createElement('summary');
+    heading.textContent = group;
+    details.append(heading);
+    details.open = group === ANIMATION_FIELDS[0][0];
+    for (const [key, name, , min, max, step] of fields) {
+      const label = document.createElement('label');
+      label.className = 'editor-field field-label';
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.id = 'animation-' + key;
+      input.min = min;
+      input.max = max;
+      input.step = step;
+      input.oninput = () => {
+        if (!Number.isFinite(input.valueAsNumber)) return;
+        animationDraft = normalizeAnimation({ ...animationDraft, [key]: input.valueAsNumber });
+        updatePreviewSettings();
+      };
+      input.onchange = () => { input.value = animationDraft[key]; };
+      label.append(name, input);
+      details.append(label);
+      animationInputs.set(key, input);
+    }
+    $('animation-fields').append(details);
+  }
+
+  function setEditorValues(animation) {
+    animationDraft = { ...animation };
+    for (const [key, input] of animationInputs) input.value = animationDraft[key];
+  }
+
+  function openAnimationEditor() {
+    const liveHost = state.isHost && !state.isTesting;
+    setEditorValues(liveHost ? roomAnimation : savedAnimation);
+    $('btn-animation-save').textContent = liveHost ? '儲存並套用到房間' : '儲存到單人測試';
+    setPreviewPlaying(false);
+    previewTime = 0;
+    $('animation-feedback').textContent = '';
+    buildPreview();
+    editor.showModal();
+    renderPreview();
+  }
+
+  $('btn-edit-animation').onclick = openAnimationEditor;
+  $('btn-edit-animation-game').onclick = openAnimationEditor;
+  editor.addEventListener('close', () => setPreviewPlaying(false));
+  for (const id of ['animation-clip', 'animation-side']) {
+    $(id).onchange = () => {
+      setPreviewPlaying(false);
+      previewTime = 0;
+      buildPreview();
+      renderPreview();
+    };
+  }
+  timeline.oninput = () => {
+    setPreviewPlaying(false);
+    previewTime = timeline.valueAsNumber;
+    renderPreview();
+  };
+  $('btn-animation-play').onclick = () => {
+    if (previewTime >= previewDuration) previewTime = 0;
+    setPreviewPlaying(!previewPlaying);
+    renderPreview();
+  };
+  $('btn-animation-restart').onclick = () => {
+    previewTime = 0;
+    setPreviewPlaying(previewPlaying);
+    renderPreview();
+  };
+  $('btn-animation-reset').onclick = () => {
+    setEditorValues(DEFAULT_ANIMATION);
+    updatePreviewSettings();
+  };
+  $('btn-animation-save').onclick = () => {
+    savedAnimation = { ...animationDraft };
+    const liveHost = state.isHost && !state.isTesting;
+    if (liveHost) roomAnimation = savedAnimation;
+    setEditorValues(savedAnimation);
+    const applied = liveHost ? '已套用到此房間的下一個動作。' : '已套用到單人測試的下一個動作。';
+    try {
+      localStorage.setItem(ANIMATION_STORAGE_KEY, JSON.stringify(savedAnimation));
+      $('animation-feedback').textContent = applied;
+    } catch {
+      $('animation-feedback').textContent = applied + '瀏覽器無法保存設定。';
+    }
+  };
 
   resetRally();
   requestAnimationFrame(loop);
