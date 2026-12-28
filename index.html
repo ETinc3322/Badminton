@@ -962,7 +962,7 @@
       state.lastEvent = `${teamName(state.serveSide)}得 1 分`;
       state.phase = 'revealed';
       checkWin();
-      state.phaseEndsAt = state.phase === 'gameover' ? 0 : now + state.action.animation.servePause;
+      state.phaseEndsAt = state.phase === 'gameover' ? 0 : now + (state.selectedIdx !== null ? 3000 : state.action.animation.servePause);
     } else {
       const saved = state.phase === 'block';
       const side = saved ? state.action.side : state.serveSide;
