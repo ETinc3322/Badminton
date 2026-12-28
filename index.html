@@ -845,6 +845,7 @@
     $('pick-neutral').setAttribute('aria-pressed', state.myRole === null);
     $('pick-neutral').textContent = state.isHost ? '雙方代答' : '觀戰';
     $('btn-start-match').hidden = !state.isHost && !state.started;
+    $('btn-start-match').disabled = !state.connected;
     $('btn-start-match').textContent = state.isHost ? '開始比賽' : '進入比賽';
     $('lobby-status').textContent = !state.connected ? '正在連線…' :
       !state.isHost && !state.started ? '等待房主開賽' : '';
