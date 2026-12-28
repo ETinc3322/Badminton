@@ -1,0 +1,1581 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>羽球心理戰</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card-border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --blue: #3b82f6;
+    --blue-dark: #1d4ed8;
+    --red: #ef4444;
+    --red-dark: #b91c1c;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --court: #0d7a5f;
+    --court-dark: #095c47;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+  .app {
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 10px 12px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .hidden { display: none !important; }
+
+  /* Card */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    padding: 14px;
+    width: 100%;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  /* Buttons */
+  .btn {
+    border: none;
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #fff;
+    background: #334155;
+    cursor: pointer;
+    transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    user-select: none;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-blue { background: var(--blue); }
+  .btn-blue:hover { background: var(--blue-dark); }
+  .btn-red { background: var(--red); }
+  .btn-red:hover { background: var(--red-dark); }
+  .btn-green { background: var(--green); color: #052e16; }
+  .btn-amber { background: var(--amber); color: #451a03; }
+  .btn-sm { padding: 7px 11px; font-size: 13px; border-radius: 9px; }
+  .btn-block { width: 100%; }
+
+  input[type="text"], input[type="password"] {
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 120px;
+    background: #0f172a;
+    border: 1px solid #475569;
+    border-radius: 10px;
+    padding: 11px 12px;
+    color: var(--text);
+    font-size: 16px;
+    outline: none;
+  }
+  input[type="text"]:focus, input[type="password"]:focus {
+    border-color: var(--blue);
+  }
+
+  /* Title Screen */
+  .title-screen {
+    min-height: 82dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 18px;
+    text-align: center;
+  }
+  .game-title {
+    font-size: clamp(32px, 8vw, 44px);
+    font-weight: 900;
+    letter-spacing: 2px;
+    margin: 0;
+    background: linear-gradient(90deg, #60a5fa, #f8fafc, #f87171);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .row-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+    align-items: center;
+  }
+  .seg-group {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+  }
+  .seg-btn {
+    flex: 1;
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid #475569;
+    background: #0f172a;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .seg-btn.active {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #fff;
+  }
+
+  /* Lobby */
+  .room-badge {
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    color: #fde047;
+    background: #0f172a;
+    padding: 6px 14px;
+    border-radius: 10px;
+    border: 1px solid #475569;
+  }
+  .team-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .team-box {
+    border-radius: 14px;
+    padding: 14px 10px;
+    text-align: center;
+    border: 2px solid transparent;
+    cursor: pointer;
+    background: #0f172a;
+  }
+  .team-box.blue { border-color: rgba(59,130,246,0.5); }
+  .team-box.blue.selected { background: rgba(59,130,246,0.22); border-color: var(--blue); }
+  .team-box.red { border-color: rgba(239,68,68,0.5); }
+  .team-box.red.selected { background: rgba(239,68,68,0.22); border-color: var(--red); }
+
+  /* Game Top Settings Bar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .room-mini {
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .host-panel {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* Scoreboard */
+  .scoreboard {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 8px 12px;
+  }
+  .score-side {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .score-label {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 1px;
+  }
+  .score-num {
+    font-size: 32px;
+    font-weight: 900;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .blue-txt { color: #60a5fa; }
+  .red-txt { color: #f87171; }
+  .score-mid {
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 700;
+    padding: 0 4px;
+  }
+  .score-ctrl {
+    display: flex;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .mini-adj {
+    border: none;
+    background: #334155;
+    color: #fff;
+    border-radius: 6px;
+    width: 26px;
+    height: 22px;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    line-height: 1;
+  }
+
+  /* Canvas Arena */
+  .arena-wrap {
+    position: relative;
+    width: 100%;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid var(--card-border);
+    background: #0b1220;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+  .status-pill {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #f8fafc;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 999px;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* Quiz Section */
+  .quiz-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .q-text {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 14px;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.45;
+    min-height: 62px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+  }
+  .q-tag {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    width: fit-content;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .tag-normal { background: rgba(59,130,246,0.2); color: #93c5fd; }
+  .tag-hard { background: rgba(239,68,68,0.22); color: #fca5a5; }
+  .tag-wait { background: rgba(148,163,184,0.2); color: #cbd5e1; }
+
+  .options-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .opt-btn {
+    width: 100%;
+    text-align: left;
+    background: #1e293b;
+    border: 2px solid #334155;
+    border-radius: 12px;
+    padding: 13px 14px;
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.35;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .opt-btn:active { transform: scale(0.985); }
+  .opt-btn:disabled { cursor: not-allowed; opacity: 0.78; }
+  .opt-btn.correct {
+    background: rgba(34,197,94,0.24) !important;
+    border-color: var(--green) !important;
+    color: #bbf7d0 !important;
+  }
+  .opt-btn.wrong {
+    background: rgba(239,68,68,0.24) !important;
+    border-color: var(--red) !important;
+    color: #fecaca !important;
+  }
+  .opt-idx {
+    width: 26px; height: 26px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    background: #0f172a;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Winner Overlay */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15,23,42,0.88);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 50;
+  }
+  .overlay-card {
+    background: var(--card);
+    border: 1px solid #475569;
+    border-radius: 20px;
+    padding: 24px 20px;
+    max-width: 360px;
+    width: 100%;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0f172a;
+    border: 1px solid #475569;
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 1. TITLE SCREEN -->
+  <section id="screen-title" class="title-screen">
+    <h1 class="game-title">羽球心理戰</h1>
+    <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+      <div class="seg-group">
+        <button class="seg-btn active" data-target="11" id="btn-mode-11">11分制</button>
+        <button class="seg-btn" data-target="25" id="btn-mode-25">25分制</button>
+      </div>
+      <div class="row-wrap">
+        <input type="text" id="input-room-code" maxlength="6" placeholder="輸入 6 碼房間號碼" style="text-transform:uppercase;text-align:center;letter-spacing:3px;font-weight:800;" />
+      </div>
+      <button class="btn btn-blue btn-block" id="btn-join-room">進入房間</button>
+      <button class="btn btn-amber btn-block" id="btn-create-room">建立新房間（成為主持人）</button>
+    </div>
+  </section>
+
+  <!-- 2. LOBBY SCREEN -->
+  <section id="screen-lobby" class="hidden" style="display:flex;flex-direction:column;gap:12px;margin-top:8px;">
+    <div class="card" style="text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center;">
+      <div style="font-size:13px;color:var(--muted);font-weight:700;">房間號碼（同裝置多分頁可即時同步）</div>
+      <div class="row-wrap" style="justify-content:center;">
+        <div class="room-badge" id="lobby-room-code">------</div>
+        <button class="btn btn-sm" id="btn-copy-room">複製</button>
+      </div>
+      <div style="font-size:13px;color:var(--muted);" id="lobby-target-info">賽制：11 分制</div>
+      <div style="font-size:13px;font-weight:800;color:var(--amber);" id="host-badge"></div>
+    </div>
+
+    <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+      <div style="font-size:14px;font-weight:800;">選擇陣營（限本人作答）</div>
+      <div class="team-grid">
+        <div class="team-box blue" id="pick-blue">
+          <div style="font-size:20px;font-weight:900;" class="blue-txt">藍方</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;" id="blue-status">點擊加入</div>
+        </div>
+        <div class="team-box red" id="pick-red">
+          <div style="font-size:20px;font-weight:900;" class="red-txt">紅方</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;" id="red-status">點擊加入</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="lobby-host-controls" class="card hidden" style="display:flex;flex-direction:column;gap:8px;">
+      <div style="font-size:14px;font-weight:800;color:var(--amber);">主持人設定</div>
+      <div class="seg-group">
+        <button class="seg-btn active" id="lobby-mode-11">11分制</button>
+        <button class="seg-btn" id="lobby-mode-25">25分制</button>
+      </div>
+    </div>
+
+    <button class="btn btn-green btn-block" id="btn-start-match">開始比賽</button>
+    <button class="btn btn-block" id="btn-back-title">返回</button>
+  </section>
+
+  <!-- 3. GAME SCREEN -->
+  <section id="screen-game" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+    <!-- Settings Bar -->
+    <div class="topbar">
+      <div class="room-mini" id="game-room-mini">房號：------</div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-sm" id="btn-toggle-settings">設定</button>
+        <button class="btn btn-sm" id="btn-mute">音效：開</button>
+      </div>
+    </div>
+
+    <!-- Collapsible Host / Settings Panel -->
+    <div id="settings-panel" class="host-panel hidden">
+      <div class="row-wrap" style="justify-content:space-between;">
+        <span style="font-size:13px;font-weight:700;color:var(--amber);" id="settings-role-label">觀眾 / 選手模式</span>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-sm btn-green host-only hidden" id="btn-host-next">開始下一題</button>
+          <button class="btn btn-sm" id="btn-leave-game">回大廳</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scoreboard -->
+    <div class="scoreboard">
+      <div class="score-side">
+        <div>
+          <div class="score-label blue-txt">藍方</div>
+          <div class="score-ctrl host-only hidden">
+            <button class="mini-adj" onclick="adjustScore('blue', -1)">-</button>
+            <button class="mini-adj" onclick="adjustScore('blue', 1)">+</button>
+          </div>
+        </div>
+        <div class="score-num blue-txt" id="score-blue">0</div>
+      </div>
+      <div class="score-mid">
+        <div id="target-badge">11分制</div>
+        <div id="role-mini" style="margin-top:2px;font-size:11px;"></div>
+      </div>
+      <div class="score-side">
+        <div class="score-num red-txt" id="score-red">0</div>
+        <div style="text-align:right;">
+          <div class="score-label red-txt">紅方</div>
+          <div class="score-ctrl host-only hidden" style="justify-content:flex-end;">
+            <button class="mini-adj" onclick="adjustScore('red', -1)">-</button>
+            <button class="mini-adj" onclick="adjustScore('red', 1)">+</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Animation Canvas Arena -->
+    <div class="arena-wrap">
+      <canvas id="court-canvas" width="960" height="540"></canvas>
+      <div class="status-pill" id="arena-status">待機拉吊中</div>
+    </div>
+
+    <!-- Quiz & 4 Options -->
+    <div class="quiz-box">
+      <div class="q-text">
+        <span class="q-tag tag-wait" id="q-tag">等待發球</span>
+        <div id="q-title">等待主持人開始下一題搶答…</div>
+      </div>
+      <div class="options-grid" id="options-grid"></div>
+      <button class="btn btn-green btn-block hidden" id="btn-inline-next">開始下一題搶答</button>
+    </div>
+  </section>
+
+</div>
+
+<!-- Winner Overlay -->
+<div class="overlay hidden" id="winner-overlay">
+  <div class="overlay-card">
+    <div style="font-size:14px;color:var(--muted);font-weight:700;">比賽結束</div>
+    <div style="font-size:32px;font-weight:900;" id="winner-text">藍方獲勝！</div>
+    <div style="font-size:20px;font-weight:800;" id="winner-score">11 : 7</div>
+    <button class="btn btn-green btn-block" id="btn-rematch">再戰一局</button>
+    <button class="btn btn-block" id="btn-winner-home">返回首頁</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  // ===== PSYCHOLOGY QUESTION BANK (100 Normal + 100 Hard = 200) =====
+  const NORMAL_QS = [
+    { q: "「古典制約」最著名的實驗動物是哪一種？", opts: ["狗", "老鼠", "猴子", "鴿子"], a: 0 },
+    { q: "提出「操作制約」與強化概念的心理學家是？", opts: ["史金納", "佛洛伊德", "皮亞傑", "馬斯洛"], a: 0 },
+    { q: "馬斯洛需求層次論中，位於最底層的是？", opts: ["生理需求", "安全需求", "愛與歸屬", "自我實現"], a: 0 },
+    { q: "心理學中「自我效能」的概念由誰提出？", opts: ["班度拉", "榮格", "阿德勒", "華生"], a: 0 },
+    { q: "「認知失調理論」是由哪位心理學家提出的？", opts: ["費斯汀格", "艾瑞克森", "維高斯基", "桑代克"], a: 0 },
+    { q: "看到紅燈會停下來，主要屬於哪種記憶提取？", opts: ["語意記憶", "情節記憶", "感覺記憶", "工作記憶"], a: 0 },
+    { q: "心理學的「大五人格」不包含下列哪一項？", opts: ["智商", "外向性", "神經質", "嚴謹性"], a: 0 },
+    { q: "「旁觀者效應」主要描述什麼現象？", opts: ["人越多越不易出手相助", "越多人越容易從眾", "在群體中表現更好", "容易忘記剛聽到的名字"], a: 0 },
+    { q: "短期記憶的容量上限（神奇數字）通常是？", opts: ["7±2 個組塊", "3±1 個組塊", "12±2 個組塊", "20±5 個組塊"], a: 0 },
+    { q: "「月暈效應」屬於哪一種心理偏誤？", opts: ["以單一優點推論整體", "只相信符合立場的資訊", "事後覺得自己早知道", "高估自己能力"], a: 0 },
+    { q: "「艾賓浩斯遺忘曲線」顯示遺忘速度最快的時期是？", opts: ["剛學完不久", "三天後", "一週後", "一個月後"], a: 0 },
+    { q: "提出「集體潛意識」與原型概念的是？", opts: ["榮格", "佛洛伊德", "羅傑斯", "貝克"], a: 0 },
+    { q: "「社會助長」是指他人在場時，簡單任務的表現會？", opts: ["變好", "變差", "完全不變", "陷入停頓"], a: 0 },
+    { q: "心理防衛機轉中，將不能接受的衝動轉為社會認可行為的是？", opts: ["昇華", "否認", "壓抑", "投射"], a: 0 },
+    { q: "皮亞傑認知發展階段中，學會「物體恆存」是在？", opts: ["感覺動作期", "前運思期", "具體運思期", "形式運思期"], a: 0 },
+    { q: "「比馬龍效應」又稱為什麼？", opts: ["自我應驗預言", "破窗效應", "吊橋效應", "定錨效應"], a: 0 },
+    { q: "只搜尋並記住支持自己觀點的證據，稱為？", opts: ["確認偏誤", "生存者偏差", "基本歸因謬誤", "沉沒成本"], a: 0 },
+    { q: "「吊橋效應」容易讓人把生理亢奮誤認為？", opts: ["心動與愛意", "恐懼與憤怒", "飢餓感", "疲憊感"], a: 0 },
+    { q: "提出「心理社會發展八階段論」的是？", opts: ["艾瑞克森", "柯爾伯格", "包爾比", "艾恩斯沃斯"], a: 0 },
+    { q: "「習得無助」的實驗最初由誰提出？", opts: ["賽里格曼", "米爾格倫", "津巴多", "阿希"], a: 0 },
+    { q: "在「史丹佛監獄實驗」中擔任主持人的心理學家是？", opts: ["津巴多", "米爾格倫", "阿希", "漢利"], a: 0 },
+    { q: "「從眾實驗（線段長度判斷）」由誰設計？", opts: ["阿希", "巴夫洛夫", "馮特", "詹姆斯"], a: 0 },
+    { q: "被公認為「現代實驗心理學之父」的是？", opts: ["馮特", "佛洛伊德", "華生", "維高斯基"], a: 0 },
+    { q: "將他人的行為過度歸咎於性格而非情境，稱為？", opts: ["基本歸因謬誤", "自利偏誤", "月暈效應", "框架效應"], a: 0 },
+    { q: "「心流（Flow）」狀態是由哪位學者提出的？", opts: ["契克森米哈賴", "塞利格曼", "卡尼曼", "特沃斯基"], a: 0 },
+    { q: "「定錨效應」主要影響人們的哪種心理過程？", opts: ["判斷與估計", "視覺敏銳度", "肌肉記憶", "睡眠週期"], a: 0 },
+    { q: "佛洛伊德認為人格結構中，遵循「現實原則」的是？", opts: ["自我（Ego）", "本我（Id）", "超我（Superego）", "潛意識"], a: 0 },
+    { q: "佛洛伊德認為人格結構中，遵循「享樂原則」的是？", opts: ["本我（Id）", "自我（Ego）", "超我（Superego）", "前意識"], a: 0 },
+    { q: "「社會閒散（Social Loafing）」是指群體作業時個人努力通常會？", opts: ["下降", "大幅提升", "完全不變", "變成兩倍"], a: 0 },
+    { q: "對事件結果已經發生後，覺得「我早就知道了」，稱為？", opts: ["後見之明偏誤", "可得性捷思", "代表性捷思", "確認偏誤"], a: 0 },
+    { q: "依據腦中最容易想起來的例子來判斷發生機率，稱為？", opts: ["可得性捷思", "定錨效應", "沉沒成本", "框架效應"], a: 0 },
+    { q: "把已經投入且無法收回的成本納入未來決策考量，稱為？", opts: ["沉沒成本謬誤", "賭徒謬誤", "基線率謬誤", "倖存者偏差"], a: 0 },
+    { q: "認為連續出現多次反面後，下一次出現正面的機率會提高，這是？", opts: ["賭徒謬誤", "確認偏誤", "月暈效應", "比馬龍效應"], a: 0 },
+    { q: "只看到成功者的特徵而忽略失敗者的數據，稱為？", opts: ["倖存者偏差", "基本歸因謬誤", "觀察者效應", "霍桑效應"], a: 0 },
+    { q: "受試者因為知道自己「正在被觀察」而改變行為，稱為？", opts: ["霍桑效應", "安慰劑效應", "破窗效應", "首因效應"], a: 0 },
+    { q: "第一印象往往特別深刻且影響後續判斷，稱為？", opts: ["首因效應", "近時效應", "蔡加尼克效應", "過度辯證效應"], a: 0 },
+    { q: "重複接觸某個事物會讓人對它產生較正面的好感，稱為？", opts: ["單純曝光效應", "破窗效應", "團體極化", "認知失調"], a: 0 },
+    { q: "人際心理學中，「互惠原則」是指人們傾向？", opts: ["回報曾對自己好的人", "只喜歡與自己相反的人", "避免與陌生人交談", "服從權威的指示"], a: 0 },
+    { q: "「登門檻效應」是指先提出一個小要求，接著更容易讓人答應？", opts: ["較大的要求", "相反的要求", "拒絕所有要求", "忘記小要求"], a: 0 },
+    { q: "「留面子效應（以退為進）」是指先提出大要求被拒後，再提出？", opts: ["真正想達成的小要求", "更大的要求", "完全無關的話題", "懲罰對方"], a: 0 },
+    { q: "在學習心理學中，「觀察學習」的代表實驗是？", opts: ["波波玩偶實驗", "小艾伯特實驗", "史金納箱實驗", "迷宮實驗"], a: 0 },
+    { q: "「負強化」的意思是？", opts: ["移除不愉快的刺激以增加行為", "給予痛苦的刺激以減少行為", "移除愉快的刺激以減少行為", "不給予任何回饋"], a: 0 },
+    { q: "「正懲罰」的意思是？", opts: ["給予不愉快的刺激以減少行為", "移除不愉快的刺激以增加行為", "給予愉快的刺激以增加行為", "移除愉快的刺激以減少行為"], a: 0 },
+    { q: "感覺器官對持續不變的刺激逐漸降低敏感度，稱為？", opts: ["感覺適應", "感覺剝奪", "絕對閾限", "差別閾限"], a: 0 },
+    { q: "人類在清醒放鬆、閉眼休息時最主要的腦波是？", opts: ["Alpha 波（α）", "Beta 波（β）", "Delta 波（δ）", "Theta 波（θ）"], a: 0 },
+    { q: "深度睡眠（慢波睡眠）時期最主要的腦波是？", opts: ["Delta 波（δ）", "Alpha 波（α）", "Beta 波（β）", "Gamma 波（γ）"], a: 0 },
+    { q: "大多數生動的夢境發生在睡眠的哪個階段？", opts: ["快速動眼期（REM）", "入睡期（N1）", "淺睡期（N2）", "熟睡期（N3）"], a: 0 },
+    { q: "記憶歷程的三個基本階段依序是？", opts: ["編碼、儲存、提取", "提取、編碼、儲存", "儲存、提取、編碼", "注意、遺忘、提取"], a: 0 },
+    { q: "騎腳踏車或彈鋼琴等動作技能屬於哪一種長期記憶？", opts: ["程序性記憶", "情節記憶", "語意記憶", "感覺記憶"], a: 0 },
+    { q: "回想起「去年生日當天吃了什麼蛋糕」屬於？", opts: ["情節記憶", "語意記憶", "程序性記憶", "工作記憶"], a: 0 },
+    { q: "新學的資訊干擾了舊資訊的回憶，稱為？", opts: ["倒攝干擾", "前攝干擾", "記憶壓抑", "記憶錯覺"], a: 0 },
+    { q: "舊有的資訊干擾了新資訊的學習與回憶，稱為？", opts: ["前攝干擾", "倒攝干擾", "遺忘曲線", "提取失敗"], a: 0 },
+    { q: "在嘈雜派對中仍能清楚聽到有人喊自己的名字，稱為？", opts: ["雞尾酒會效應", "史楚普效應", "費斯納效應", "月暈效應"], a: 0 },
+    { q: "心理學家羅傑斯（Carl Rogers）屬於哪一個學派？", opts: ["人本主義學派", "精神分析學派", "行為主義學派", "結構主義學派"], a: 0 },
+    { q: "提出「無條件正向關懷」作為心理諮商核心態度的是？", opts: ["羅傑斯", "阿德勒", "史金納", "華生"], a: 0 },
+    { q: "「個體心理學」與「自卑感補償」概念是由誰提出的？", opts: ["阿德勒", "榮格", "佛洛伊德", "馬斯洛"], a: 0 },
+    { q: "行為主義學派的創始人，主張心理學只應研究外顯行為的是？", opts: ["華生（John Watson）", "馮特", "皮亞傑", "卡爾·羅傑斯"], a: 0 },
+    { q: "「完形心理學（Gestalt）」強調哪一句核心原則？", opts: ["整體大於部分之總和", "人類生來是一張白紙", "潛意識決定一切", "環境決定基因"], a: 0 },
+    { q: "皮亞傑認為兒童開始具備「守恆概念（液體量不因容器形狀改變）」是在？", opts: ["具體運思期", "感覺動作期", "前運思期", "形式運思期"], a: 0 },
+    { q: "皮亞傑認為兒童出現「自我中心（無法從他人視角看世界）」最明顯的階段是？", opts: ["前運思期", "具體運思期", "形式運思期", "感覺動作期"], a: 0 },
+    { q: "根據艾瑞克森，「青少年期（12-18歲）」的主要發展任務是？", opts: ["自我認同與角色混淆", "信任與不信任", "勤奮進取與自卑", "親密與孤獨"], a: 0 },
+    { q: "根據艾瑞克森，「嬰兒期（0-1歲）」的主要發展任務是？", opts: ["信任與不信任", "自主行動與羞怯懷疑", "主動與內疚", "整合與絕望"], a: 0 },
+    { q: "根據艾瑞克森，「成年早期（18-40歲）」的主要發展任務是？", opts: ["親密與孤獨", "生產與停滯", "自我認同與角色混淆", "勤奮與自卑"], a: 0 },
+    { q: "「依附理論」中，哈洛（Harlow）的恆河猴實驗證明幼猴最依賴的是？", opts: ["柔軟溫暖的接觸安慰", "提供食物的鐵絲母猴", "閃爍的燈光", "冰冷的鐵籠"], a: 0 },
+    { q: "史騰伯格（Sternberg）的「愛情三元論」不包含下列哪一項？", opts: ["金錢", "親密", "激情", "承諾"], a: 0 },
+    { q: "米爾格倫（Milgram）著名的電擊實驗主要研究的是？", opts: ["對權威的服從", "群體的創造力", "短期記憶容量", "睡眠剝奪"], a: 0 },
+    { q: "在「自利偏誤」中，人們通常會把自己的成功歸因於？", opts: ["自己的能力與努力", "運氣好", "別人幫忙", "題目太簡單"], a: 0 },
+    { q: "在「自利偏誤」中，人們通常會把自己的失敗歸因於？", opts: ["外在環境與運氣不佳", "自己能力不足", "自己不夠努力", "自己的性格缺陷"], a: 0 },
+    { q: "「團體極化（Group Polarization）」是指群體討論後，原本的傾向通常會？", opts: ["變得更加極端", "完全中和為零", "隨機反轉", "陷入沉默"], a: 0 },
+    { q: "壓力反應中的「戰鬥或逃跑」主要由哪個神經系統啟動？", opts: ["交感神經系統", "副交感神經系統", "體神經系統", "中樞抑制系統"], a: 0 },
+    { q: "壓力解除後，讓心跳放慢、身體恢復平靜的是？", opts: ["副交感神經系統", "交感神經系統", "運動神經元", "邊緣系統"], a: 0 },
+    { q: "「一般適應症候群（GAS）」的三個階段依序是？", opts: ["警覺期、抗拒期、衰竭期", "抗拒期、警覺期、衰竭期", "衰竭期、抗拒期、警覺期", "平靜期、亢奮期、睡眠期"], a: 0 },
+    { q: "智力測驗中，所謂「比西量表」最初的編製目的是？", opts: ["識別需要特殊教育的學童", "篩選軍隊飛行員", "評估人格障礙", "測量情緒智商"], a: 0 },
+    { q: "提出「多元智能理論」（如語文、音樂、肢體動覺等）的是？", opts: ["加德納（Howard Gardner）", "比奈", "魏克斯勒", "斯皮爾曼"], a: 0 },
+    { q: "現代常用智商分數（離差智商）的平均值通常設定為？", opts: ["100", "50", "120", "85"], a: 0 },
+    { q: "心理測驗中，測驗結果的「一致性與穩定性」稱為？", opts: ["信度（Reliability）", "效度（Validity）", "常模（Norm）", "標準差"], a: 0 },
+    { q: "心理測驗中，測驗能否「真正測到它想測量的東西」稱為？", opts: ["效度（Validity）", "信度（Reliability）", "顯著性", "相關係數"], a: 0 },
+    { q: "相關係數 r = -0.85 代表兩個變數之間存在？", opts: ["高度負相關", "幾乎無相關", "高度正相關", "必然的因果關係"], a: 0 },
+    { q: "在心理實驗中，研究者人為操弄的變數稱為？", opts: ["自變數（獨變數）", "依變數（應變數）", "混淆變數", "隨機誤差"], a: 0 },
+    { q: "為了消除受試者與實驗者雙方的預期偏差，最佳設計是？", opts: ["雙盲實驗", "單盲實驗", "個案研究", "自然觀察法"], a: 0 },
+    { q: "把自己的負面情緒或想法歸咎到他人身上，稱為哪種防衛機轉？", opts: ["投射", "昇華", "合理化", "反向作用"], a: 0 },
+    { q: "「吃不到葡萄說葡萄酸」最符合哪一種心理防衛機轉？", opts: ["合理化（酸葡萄心理）", "否認", "壓抑", "退化"], a: 0 },
+    { q: "大腦中與「恐懼、威脅偵測及情緒反應」最密切相關的杏仁核位於？", opts: ["邊緣系統", "小腦", "橋腦", "枕葉"], a: 0 },
+    { q: "大腦皮質中，主要負責「視覺資訊處理」的區域是？", opts: ["枕葉", "額葉", "顳葉", "頂葉"], a: 0 },
+    { q: "大腦皮質中，主要負責「高階思考、計畫與衝動控制」的是？", opts: ["前額葉皮質", "枕葉", "小腦", "延腦"], a: 0 },
+    { q: "大腦皮質中，主要負責「聽覺處理」的區域是？", opts: ["顳葉", "枕葉", "頂葉", "額葉"], a: 0 },
+    { q: "小腦（Cerebellum）最主要的功能是？", opts: ["維持平衡與協調動作", "處理視覺圖像", "產生夢境", "調節賀爾蒙"], a: 0 },
+    { q: "語言區中的「布洛卡區（Broca's area）」受損主要會導致？", opts: ["表達性失語（說話困難）", "接受性失語（聽不懂）", "失明", "失去平衡"], a: 0 },
+    { q: "「框架效應（Framing Effect）」是指什麼會影響人的決策？", opts: ["問題的表述與包裝方式", "房間的燈光亮度", "受試者的身高", "選項的字體大小"], a: 0 },
+    { q: "心理學家發現「內在動機」主要源自於？", opts: ["對活動本身的興趣與成就感", "外在金錢獎勵", "避免受到懲罰", "他人的強迫"], a: 0 },
+    { q: "「破窗效應」說明環境中的輕微失序會導致？", opts: ["更多且更嚴重的違規行為", "大家自動開始打掃", "完全沒有影響", "犯罪率大幅下降"], a: 0 },
+    { q: "心理學上「刻板印象威脅」會導致受試者？", opts: ["因擔心印證負面標籤而表現下降", "表現比平常高出兩倍", "完全失去記憶", "立刻忘記自己的性別"], a: 0 },
+    { q: "「鏡像神經元」主要被認為與哪種心理能力有關？", opts: ["同理心與模仿學習", "嗅覺辨識", "夜間視力", "體溫調節"], a: 0 },
+    { q: "「非暴力溝通」的四要素不包含下列哪一項？", opts: ["指責", "觀察", "感受", "需求與請求"], a: 0 },
+    { q: "對某一刺激產生恐懼後，連帶對相似的刺激也產生恐懼，稱為？", opts: ["刺激類化", "刺激辨別", "消弱", "自發恢復"], a: 0 },
+    { q: "經典制約中，原本的中性刺激與無條件刺激多次配對後，會變成？", opts: ["條件刺激（CS）", "無條件反應（UR）", "負強化物", "差別閾限"], a: 0 },
+    { q: "「心理學三大勢力」通常指精神分析、行為主義，以及？", opts: ["人本主義", "格式塔", "神經心理學", "演化心理學"], a: 0 },
+    { q: "正向心理學的倡導者，同時也是提出「習得無助」的學者是？", opts: ["賽里格曼（Martin Seligman）", "佛洛伊德", "津巴多", "阿希"], a: 0 },
+    { q: "對自己沒做錯的事感到自責，或對別人的情緒過度負責，常與什麼有關？", opts: ["界線模糊與過度歸因", "高自我效能", "安全依附", "認知彈性"], a: 0 },
+    { q: "心理學中「延遲滿足」最有名的實驗是？", opts: ["棉花糖實驗", "波波玩偶實驗", "吊橋實驗", "線段從眾實驗"], a: 0 }
+  ];
+
+  const HARD_QS = [
+    { q: "【高難冷知識】卡尼曼「展望理論」指出，人們對損失的痛苦感約是同等獲得愉悅感的？", opts: ["約 2 倍", "約 0.5 倍", "完全相等", "約 10 倍"], a: 0 },
+    { q: "【高難冷知識】「達克效應（Dunning-Kruger）」中，最容易過度自信的族群是？", opts: ["能力較低者", "頂尖專家", "中等程度者", "無關能力"], a: 0 },
+    { q: "【高難冷知識】在操作制約中，最能抵抗「消弱（Extinction）」的強化時制是？", opts: ["變動比率時制", "連續強化時制", "固定時間間隔", "固定比率時制"], a: 0 },
+    { q: "【高難冷知識】「蔡加尼克效應」指出人們對哪類任務的記憶更深刻？", opts: ["未完成的任務", "已完成的任務", "最簡單的任務", "獎金最高的任務"], a: 0 },
+    { q: "【高難冷知識】神經傳導物質中，與「獎賞預期與動機」最密切相關的是？", opts: ["多巴胺", "褪黑激素", "乙醯膽鹼", "GABA"], a: 0 },
+    { q: "【高難冷知識】大腦中負責將短期記憶鞏固為長期記憶的關鍵結構是？", opts: ["海馬迴", "杏仁核", "小腦", "延腦"], a: 0 },
+    { q: "【高難冷知識】「基線率謬誤（Base Rate Fallacy）」是指人們常忽略？", opts: ["整體的先驗機率", "眼前的生動案例", "自己的情緒狀態", "選項的排列順序"], a: 0 },
+    { q: "【高難冷知識】雙歷程理論中的「系統 1（System 1）」具有什麼特徵？", opts: ["快速、直覺、自動化", "緩慢、理性、耗費精力", "僅用於數學運算", "只在大腦皮層枕葉運作"], a: 0 },
+    { q: "【高難冷知識】貝克（Aaron Beck）的「認知三元」不包含對什麼的負面看法？", opts: ["他人過去", "自我", "世界", "未來"], a: 0 },
+    { q: "【高難冷知識】「史楚普效應（Stroop Effect）」主要反映大腦在什麼上的干擾？", opts: ["自動化閱讀與顏色命名", "聽覺與視覺同步", "長期與短期記憶", "左眼與右眼視差"], a: 0 },
+    { q: "【高難冷知識】依附理論中，母親離開時哭鬧、回來時卻推開的抗拒反應屬於？", opts: ["焦慮-矛盾型依附", "安全型依附", "逃避型依附", "混亂型依附"], a: 0 },
+    { q: "【高難冷知識】「過度合理化效應」是指給予外在獎勵後，原本的內在動機通常會？", opts: ["下降", "倍增", "永久固定", "轉為恐懼"], a: 0 },
+    { q: "【高難冷知識】維高斯基的「近側發展區（ZPD）」是指學習者？", opts: ["獨立表現與協助表現間的差距", "生理年齡與心理年齡差", "智商測驗的標準誤", "長期記憶遺忘的臨界點"], a: 0 },
+    { q: "【高難冷知識】負責「語言理解」的大腦區域通常是？", opts: ["威尼克區（Wernicke's）", "布洛卡區（Broca's）", "海馬迴", "視丘"], a: 0 },
+    { q: "【高難冷知識】「序位效應」中的「近時效應」主要是從哪裡提取資訊？", opts: ["短期/工作記憶", "感覺登記器", "程序性記憶", "潛意識"], a: 0 },
+    { q: "【高難冷知識】「心理抗拒理論」指出當自由受限時，人們往往會？", opts: ["更想去做被禁止的事", "立刻完全順從", "失去所有情緒反應", "忘記原本的目標"], a: 0 },
+    { q: "【高難冷知識】情緒理論中，「詹姆士-朗格理論」認為順序是？", opts: ["生理反應先於情緒體驗", "情緒體驗先於生理反應", "兩者同時獨立發生", "認知評估決定一切"], a: 0 },
+    { q: "【高難冷知識】「團體迷思（Groupthink）」最容易在哪種群體中發生？", opts: ["高度凝聚且缺乏異議", "彼此互不信任", "成員各自獨立投票", "領導者完全不表態"], a: 0 },
+    { q: "【高難冷知識】「錯覺相關」是指人們容易把兩件什麼樣的事物誤認有因果？", opts: ["罕見或顯著但無關的事", "每天發生的例行公事", "數據高度負相關的事", "完全相同的事件"], a: 0 },
+    { q: "【高難冷知識】「錯誤記憶」研究（如汽車相撞措辭實驗）的代表學者是？", opts: ["羅芙托斯（Loftus）", "米勒（Miller）", "斯佩里（Sperry）", "托爾曼（Tolman）"], a: 0 },
+    { q: "【高難冷知識】在訊號偵測論中，實際「沒有訊號」卻誤報「有訊號」稱為？", opts: ["假警報（False Alarm）", "漏報（Miss）", "擊中（Hit）", "正確拒絕（Correct Rejection）"], a: 0 },
+    { q: "【高難冷知識】「韋伯定律」描述的是人類感官的哪個特性？", opts: ["最小可覺差與原刺激成比例", "聲音越響反應越慢", "光線越暗色覺越強", "痛覺適應速度最快"], a: 0 },
+    { q: "【高難冷知識】腦神經科學中，著名病患「H.M.」因切除雙側海馬迴導致無法形成？", opts: ["新的陳述性長期記憶", "新的程序性運動記憶", "舊的童年記憶", "語言表達能力"], a: 0 },
+    { q: "【高難冷知識】著名鐵路工人「菲尼亞斯·蓋奇」鐵棒穿過前額葉後，最明顯的改變是？", opts: ["人格與衝動控制巨變", "完全失明", "失去聽覺", "無法走路"], a: 0 },
+    { q: "【高難冷知識】「麥格克效應（McGurk Effect）」證明人們的語音知覺會同時受到？", opts: ["視覺唇形與聽覺聲音整合", "嗅覺與聽覺干擾", "觸覺與味覺同步", "重力與視覺錯覺"], a: 0 },
+    { q: "【高難冷知識】「空白視盲（Change Blindness）」是指人們容易忽略？", opts: ["視覺中斷時畫面中的顯著變化", "靜止畫面的顏色", "自己的眨眼次數", "聲音的音量變化"], a: 0 },
+    { q: "【高難冷知識】「普洛克路斯特斯效應」或「富蘭克林效應」中，富蘭克林效應指？", opts: ["幫過你忙的人更喜歡你", "你幫過忙的人更討厭你", "送禮會破壞友誼", "競爭會增強友情"], a: 0 },
+    { q: "【高難冷知識】「聚光燈效應（Spotlight Effect）」是指人們傾向？", opts: ["高估他人對自己外貌或失誤的注意", "低估別人的聰明程度", "在聚光燈下睡著", "只看見自己的優點"], a: 0 },
+    { q: "【高難冷知識】「宜家效應（IKEA Effect）」是指人們會特別重視？", opts: ["自己親手組裝或付出的物品", "價格最貴的東西", "別人送的禮物", "瑞典設計的家具"], a: 0 },
+    { q: "【高難冷知識】「白熊效應（反彈效應）」說明越是刻意去壓抑某個念頭，它會？", opts: ["越頻繁地浮現在腦中", "立刻永遠消失", "轉化為夢境", "變成程序記憶"], a: 0 },
+    { q: "【高難冷知識】「巴納姆效應（佛瑞效應）」最適合用來解釋人們為何相信？", opts: ["模糊且籠統的星座或算命描述", "嚴謹的雙盲臨床試驗", "數學公式", "天氣預報"], a: 0 },
+    { q: "【高難冷知識】「康納爾的雙峰效應」以外，「皮格馬利翁」的相反「戈侖效應」指？", opts: ["低期望導致低表現", "高期望導致高表現", "沒有期望表現最好", "獎勵導致表現下滑"], a: 0 },
+    { q: "【高難冷知識】「柯立芝效應（Coolidge Effect）」主要描述生物在什麼行為上的現象？", opts: ["對新異配偶重新恢復性動機", "對陌生食物產生恐懼", "群體遷徙行為", "冬季冬眠機制"], a: 0 },
+    { q: "【高難冷知識】「布朗斯坦效應」無關，「瓦勒霍現象」外，什麼是「沙赫特-辛格二因子論」？", opts: ["情緒＝生理喚起＋認知標籤", "情緒＝本能反射", "情緒＝純粹大腦記憶", "情緒＝環境溫度"], a: 0 },
+    { q: "【高難冷知識】「坎農-巴德理論」反對詹姆士-朗格論，主張生理反應與情緒體驗是？", opts: ["幾乎同時產生", "情緒遠早於生理", "生理遠早於情緒", "互不相關"], a: 0 },
+    { q: "【高難冷知識】「耶克斯-多德森定律（Yerkes-Dodson Law）」指出壓力與表現的關係呈？", opts: ["倒 U 型曲線", "直線上升", "直線下降", "正 U 型曲線"], a: 0 },
+    { q: "【高難冷知識】「加西亞效應（味覺厭惡學習）」最特殊之處在於它往往只需？", opts: ["單次配對且可間隔數小時", "一百次重複練習", "立即給予電擊", "視覺刺激配對"], a: 0 },
+    { q: "【高難冷知識】「普雷馬克原則（Premack Principle）」主張可以用什麼來強化低頻行為？", opts: ["個體喜好的高頻行為", "微弱的電流刺激", "剥奪睡眠", "現金罰款"], a: 0 },
+    { q: "【高難冷知識】托爾曼（Tolman）用老鼠走迷宮實驗提出的重要認知概念是？", opts: ["認知地圖（Cognitive Map）", "操作制約箱", "集體潛意識", "雙盲設計"], a: 0 },
+    { q: "【高難冷知識】在經典制約中，「遮蔽效應（Overshadowing）」是指較強刺激會？", opts: ["抑制較弱刺激形成制約", "放大較弱刺激的作用", "讓兩個刺激完全互換", "消滅無條件反應"], a: 0 },
+    { q: "【高難冷知識】「潛在抑制（Latent Inhibition）」指預先反覆接觸無意義的刺激後，未來它？", opts: ["更難被建立為條件刺激", "更容易建立制約", "會引發強烈恐懼", "會直接進入程序記憶"], a: 0 },
+    { q: "【高難冷知識】「視崖實驗（Visual Cliff）」是用來測試嬰兒是否已經具備？", opts: ["深度知覺", "色彩辨識", "語言理解", "物體恆存"], a: 0 },
+    { q: "【高難冷知識】「裂腦研究（Split-Brain）」揭示左右大腦半球的獨立功能，提出者是？", opts: ["斯佩里（Roger Sperry）", "巴夫洛夫", "史金納", "馮特"], a: 0 },
+    { q: "【高難冷知識】右利手者的「左腦」通常主導語言，而「右腦」在裂腦測試中較擅長？", opts: ["空間關係與面孔辨識", "語法分析", "數學證明", "拼字"], a: 0 },
+    { q: "【高難冷知識】神經元動作電位的「全有全無律（All-or-None Law）」是指？", opts: ["達閾值即觸發固定強度脈衝", "刺激越強脈衝振幅越大", "神經元可同時發送半個訊號", "沒有閾值限制"], a: 0 },
+    { q: "【高難冷知識】「絕對不應期」是指神經元剛發射動作電位後？", opts: ["無論多強刺激都無法再激發", "只需微弱刺激就能激發", "永久失去功能", "反向傳遞訊號"], a: 0 },
+    { q: "【高難冷知識】大腦中最主要的「抑制性」神經傳導物質是？", opts: ["GABA", "穀氨酸（Glutamate）", "多巴胺", "腎上腺素"], a: 0 },
+    { q: "【高難冷知識】大腦中最主要的「興奮性」神經傳導物質是？", opts: ["穀氨酸（Glutamate）", "GABA", "血清素", "褪黑激素"], a: 0 },
+    { q: "【高難冷知識】「乙醯膽鹼（Acetylcholine）」濃度嚴重下降與下列哪種疾病高度相關？", opts: ["阿茲海默症", "色盲", "暈車", "夢遊"], a: 0 },
+    { q: "【高難冷知識】「黑質（Substantia Nigra）」多巴胺神經元退化會直接導致？", opts: ["巴金森氏症", "亨丁頓舞蹈症", "妥瑞氏症", "憂鬱症"], a: 0 },
+    { q: "【高難冷知識】「帽狀失認症（Capgras Delusion）」患者會堅信？", opts: ["身邊的親友被冒牌貨掉包了", "自己已經死去", "左半邊身體不是自己的", "所有人都在說謊"], a: 0 },
+    { q: "【高難冷知識】「科塔爾症候群（Cotard's Syndrome）」患者最典型的妄想是？", opts: ["認為自己已死去或不存在", "認為自己是皇帝", "認為手上有第三隻眼", "認為房子在縮小"], a: 0 },
+    { q: "【高難冷知識】「異手症候群（Alien Hand Syndrome）」常與哪個腦部結構受損有關？", opts: ["胼胝體或補充運動區", "小腦", "延腦", "海馬迴"], a: 0 },
+    { q: "【高難冷知識】「盲視（Blindsight）」患者在視覺皮質受損後，仍能？", opts: ["無意識地正確猜出光點位置", "用耳朵看到顏色", "閱讀報紙", "辨識朋友的臉"], a: 0 },
+    { q: "【高難冷知識】「半側空間忽略」最常見於哪一側的頂葉受損？", opts: ["右側頂葉（忽略左側空間）", "左側頂葉（忽略右側空間）", "右側枕葉", "小腦"], a: 0 },
+    { q: "【高難冷知識】「臉盲症（Prosopagnosia）」通常與大腦哪個區域的功能障礙有關？", opts: ["梭狀回面孔區（FFA）", "布洛卡區", "海馬迴", "視丘"], a: 0 },
+    { q: "【高難冷知識】「費希納定律」指出主觀感覺強度與刺激物理強度的什麼成正比？", opts: ["對數（Logarithm）", "平方", "倒數", "指數"], a: 0 },
+    { q: "【高難冷知識】「斯蒂文斯冪定律」認為感覺強度與物理強度之間呈？", opts: ["冪函數關係（Power Law）", "絕對線性", "完全無關", "常數函數"], a: 0 },
+    { q: "【高難冷知識】視覺的「拮抗歷程理論」主張視神經細胞以哪三對顏色進行拮抗？", opts: ["紅綠、黃藍、黑白", "紅藍、黃綠、紫灰", "橙藍、粉綠、棕白", "紅黃、藍紫、黑白"], a: 0 },
+    { q: "【高難冷知識】「三色論（Young-Helmholtz）」指出視網膜錐狀細胞主要對哪三種光波敏感？", opts: ["紅、綠、藍（長中短波）", "紅、黃、藍", "紅、紫、白", "黑、白、灰"], a: 0 },
+    { q: "【高難冷知識】「暗適應」時，視網膜上的哪種細胞負責在微光下發揮主要作用？", opts: ["桿狀細胞（Rods）", "錐狀細胞（Cones）", "雙極細胞", "神經節細胞"], a: 0 },
+    { q: "【高難冷知識】「邦佐錯覺（Ponzo Illusion）」主要是大腦誤用了哪種線索？", opts: ["線性透視與距離恆常性", "色彩對比", "聲音迴響", "肌肉疲勞"], a: 0 },
+    { q: "【高難冷知識】「費米問題」外，什麼是心理學的「弗林效應（Flynn Effect）」？", opts: ["全球平均智商分數隨世代上升", "智商分數每十年下降一半", "雙胞胎智商完全相同", "年齡越大反應越快"], a: 0 },
+    { q: "【高難冷知識】「柯爾伯格」道德發展理論中，最高階段屬於？", opts: ["後習俗層次（普遍倫理原則）", "前習俗層次（避罰服從）", "習俗層次（好孩子取向）", "社會契約之前的本能"], a: 0 },
+    { q: "【高難冷知識】心理語言學的「薩丕爾-沃夫假說（語言相對論）」主張？", opts: ["語言結構會影響使用者的思維", "所有人類天生說同一種語言", "思考與語言完全獨立", "動物擁有完整語法"], a: 0 },
+    { q: "【高難冷知識】「喬姆斯基（Noam Chomsky）」反對史金納的語言習得論，提出？", opts: ["先天語言習得裝置（LAD）", "古典制約語言說", "空白心智論", "鏡像模仿論"], a: 0 },
+    { q: "【高難冷知識】「布斯塔克」不是，「凱勒的洞察學習（Insight）」實驗使用的動物是？", opts: ["黑猩猩（蘇丹）", "白老鼠", "狗", "鴿子"], a: 0 },
+    { q: "【高難冷知識】「非顯性記憶（Implicit Memory）」最適合用哪種實驗測驗來評估？", opts: ["啟動效應（Priming）", "自由回憶", "再認測驗", "成對聯想"], a: 0 },
+    { q: "【高難冷知識】「情境依賴記憶」實驗證明潛水員在水下背的單字，在哪裡回憶最好？", opts: ["水下", "陸地上", "睡夢中", "圖書館"], a: 0 },
+    { q: "【高難冷知識】「狀態依賴記憶」指出情緒或藥物狀態與學習時相同，提取效果會？", opts: ["更好", "更差", "歸零", "隨機變動"], a: 0 },
+    { q: "【高難冷知識】「來源監控錯誤（Source Monitoring Error）」最容易導致？", opts: ["忘記資訊是聽來的還是夢見的", "無法分辨左右手", "聽不懂母語", "完全忘記自己名字"], a: 0 },
+    { q: "【高難冷知識】「隱匿抄襲（Cryptomnesia）」是指人們？", opts: ["無意間把別人的想法當成自己的原創", "故意偷取別人的論文", "寫字時自動倒寫", "完全忘記讀過的書"], a: 0 },
+    { q: "【高難冷知識】「德克森」不是，心理學中「霍夫斯塔特定律」描述人們對完成任務時間？", opts: ["總是低估所需時間（計畫謬誤）", "總是高估所需時間", "能精準預測到秒", "完全取決於天氣"], a: 0 },
+    { q: "【高難冷知識】「達利與拉塔內」的「煙霧實驗」證明影響旁觀者介入的主要機制是？", opts: ["責任分散與多元無知", "從眾壓力與服從", "認知失調", "社會助長"], a: 0 },
+    { q: "【高難冷知識】「最小群體典範（Minimal Group Paradigm）」證明只要？", opts: ["極微小的隨機分組就會產生內群偏愛", "必須有百年仇恨才會產生偏見", "金錢競爭是唯一衝突來源", "所有人天生完全平等對待"], a: 0 },
+    { q: "【高難冷知識】「羅伯斯洞穴實驗（Robbers Cave）」發現化解群體敵意最有效的方式是？", opts: ["需要共同合作的超凡目標", "單純讓兩組人待在一起聊天", "辦一場競賽決定勝負", "把兩組人完全隔開"], a: 0 },
+    { q: "【高難冷知識】「羅森漢恩實驗（偽裝精神病患）」主要質疑了什麼？", opts: ["精神疾病診斷標籤的客觀性", "藥物治療的成本", "心理測驗的字數", "醫院的伙食"], a: 0 },
+    { q: "【高難冷知識】「阿比林悖論（Abilene Paradox）」描述的群體決策失誤是？", opts: ["每個人都做了沒人真正想做的決定", "少數服從多數", "領導者獨裁決定", "群體永遠比個人聰明"], a: 0 },
+    { q: "【高難冷知識】「布朗斯坦」無關，「透明錯覺（Illusion of Transparency）」指人們？", opts: ["高估他人能看出自己真實情緒的程度", "覺得玻璃是完全看不見的", "低估別人的誠實度", "以為自己會隱形"], a: 0 },
+    { q: "【高難冷知識】「基本歸因謬誤」在集體主義文化中比起個人主義文化通常？", opts: ["程度較弱", "程度強十倍", "完全一樣", "不存在"], a: 0 },
+    { q: "【高難冷知識】「認知失調實驗」中，被要求說謊但只領到 1 美元的組別，最後？", opts: ["更相信任務其實很有趣", "最討厭該任務", "立刻退還 1 美元", "沒有任何改變"], a: 0 },
+    { q: "【高難冷知識】「情緒勞動（Emotional Labor）」概念最初由哪位社會心理學者提出？", opts: ["霍克希爾德（Hochschild）", "津巴多", "羅傑斯", "阿希"], a: 0 },
+    { q: "【高難冷知識】「阿德勒」認為「出生順序」中，哪一個通常最容易有強烈補償與追求優越的壓力？", opts: ["老二（中間子女）", "獨生子", "最小的孩子", "無關出生順序"], a: 0 },
+    { q: "【高難冷知識】在心理統計中，「第一型錯誤（Type I Error）」是指？", opts: ["虛無假設為真卻錯誤拒絕（偽陽性）", "虛無假設為假卻沒有拒絕（偽陰性）", "樣本數過小", "平均值算錯"], a: 0 },
+    { q: "【高難冷知識】在心理統計中，「第二型錯誤（Type II Error）」是指？", opts: ["虛無假設為假卻未能拒絕（偽陰性）", "虛無假設為真卻錯誤拒絕（偽陽性）", "標準差為零", "資料常態分佈"], a: 0 },
+    { q: "【高難冷知識】心理研究中的「p < 0.05」代表？", opts: ["若無真實效應，出現此結果機率小於 5%", "研究結論有 95% 機率為絕對真理", "受試者有 5% 說謊", "效應量非常巨大"], a: 0 },
+    { q: "【高難冷知識】「HARKing」是指心理研究中的哪種不良實務？", opts: ["看到結果後才假裝那是事前假設", "雙盲實驗設計", "預先註冊研究計畫", "隨機分派組別"], a: 0 },
+    { q: "【高難冷知識】「重複性危機（Replication Crisis）」在近年對心理學界的主要影響是？", opts: ["推動預註冊與開放科學運動", "全面禁止實驗心理學", "取消所有統計檢定", "回到純粹內省法"], a: 0 },
+    { q: "【高難冷知識】「維也納學派」外，精神分析中「投射認同」最早由誰提出？", opts: ["梅蘭妮·克萊因（Melanie Klein）", "榮格", "阿德勒", "安娜·佛洛伊德"], a: 0 },
+    { q: "【高難冷知識】「客體關係理論」中的「過渡性客體（如安撫毯）」由誰提出？", opts: ["溫尼科特（Winnicott）", "包爾比", "佛洛伊德", "貝克"], a: 0 },
+    { q: "【高難冷知識】「辯證行為治療（DBT）」最初是瑪莎·萊恩漢為了治療哪種疾患而設計？", opts: ["邊緣性人格疾患（BPD）", "畏懼症", "強迫症", "失眠症"], a: 0 },
+    { q: "【高難冷知識】「系統減敏感法」由沃爾普提出，其核心心理機制稱為？", opts: ["交互抑制（Reciprocal Inhibition）", "洪水法", "認知重構", "移情作用"], a: 0 },
+    { q: "【高難冷知識】「暴露與不反應療法（ERP）」被視為治療哪一種疾患的黃金標準？", opts: ["強迫症（OCD）", "思覺失調症", "雙相情緒障礙", "自閉症"], a: 0 },
+    { q: "【高難冷知識】艾利斯的「理情行為治療（REBT）」中的 ABC 理論，「B」代表？", opts: ["信念（Beliefs）", "行為（Behavior）", "大腦（Brain）", "身體（Body）"], a: 0 },
+    { q: "【高難冷知識】「雙相情緒障礙（躁鬱症）」的第一線情緒穩定劑通常是？", opts: ["鋰鹽（Lithium）", "咖啡因", "盤尼西林", "褪黑激素"], a: 0 },
+    { q: "【高難冷知識】心理學中「暗黑三角人格（Dark Triad）」包含自戀、馬基雅維利主義與？", opts: ["精神病態（Psychopathy）", "高神經質", "強迫傾向", "反社會恐懼"], a: 0 },
+    { q: "【高難冷知識】「鄧巴數（Dunbar's Number）」估計人類能維持穩定社交關係的人數上限約為？", opts: ["150 人", "15 人", "1,500 人", "15,000 人"], a: 0 },
+    { q: "【高難冷知識】「艾賓浩斯錯覺」中，周圍被較大圓圈包圍的中心圓看起來會？", opts: ["比實際上更小", "比實際上更大", "變成正方形", "開始旋轉"], a: 0 },
+    { q: "【高難冷知識】「雙耳分聽實驗（Dichotic Listening）」主要用來研究人類的？", opts: ["選擇性注意力與過濾機制", "長期記憶遺忘曲線", "視網膜感光度", "語言發育障礙"], a: 0 },
+    { q: "【高難冷知識】「巴德利的工作記憶模型」中，負責整合語音與視覺空間資訊並連繫長期記憶的是？", opts: ["情節緩衝區（Episodic Buffer）", "中央執行系統", "語音迴路", "視覺空間模板"], a: 0 }
+  ];
+
+  // ===== AUDIO (Web Audio API) =====
+  let audioCtx = null;
+  let muted = false;
+  function ensureAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function playTone(freq, dur, type = 'sine', vol = 0.14, endFreq = null) {
+    if (muted) return;
+    try {
+      ensureAudio();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + dur);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+  const sfx = {
+    hit: () => playTone(520, 0.07, 'triangle', 0.12, 240),
+    smash: () => { playTone(220, 0.18, 'sawtooth', 0.18, 60); playTone(880, 0.09, 'square', 0.08, 220); },
+    whiff: () => playTone(380, 0.22, 'sine', 0.12, 120),
+    score: () => { playTone(523, 0.1, 'triangle', 0.14); setTimeout(() => playTone(659, 0.12, 'triangle', 0.14), 80); setTimeout(() => playTone(784, 0.2, 'triangle', 0.14), 160); },
+    save: () => { playTone(440, 0.08, 'triangle', 0.12); setTimeout(() => playTone(720, 0.14, 'triangle', 0.12), 70); }
+  };
+
+  // ===== ROOM / STATE =====
+  const state = {
+    roomCode: '',
+    targetScore: 11,
+    myRole: null, // 'blue' | 'red' | null
+    isHost: false,
+    score: { blue: 0, red: 0 },
+    phase: 'idle', // 'idle' | 'buzz' | 'defense' | 'revealed' | 'gameover'
+    currentQ: null,
+    attacker: null,
+    defender: null,
+    selectedIdx: null,
+    usedNormal: [],
+    usedHard: [],
+    revealSec: 0
+  };
+  let channel = null;
+  let revealTimer = null;
+
+  function clearRevealTimer() {
+    if (revealTimer) {
+      clearInterval(revealTimer);
+      revealTimer = null;
+    }
+    state.revealSec = 0;
+  }
+
+  function startRevealCountdown() {
+    clearRevealTimer();
+    state.revealSec = 3;
+    renderGameUI();
+    revealTimer = setInterval(() => {
+      state.revealSec -= 1;
+      if (state.revealSec <= 0) {
+        clearRevealTimer();
+        if (state.phase === 'revealed') {
+          state.phase = 'idle';
+          state.currentQ = null;
+          state.selectedIdx = null;
+          state.attacker = null;
+          state.defender = null;
+          rally.mode = 'idle';
+          renderGameUI();
+          broadcastState('game');
+        }
+      } else {
+        renderGameUI();
+      }
+    }, 1000);
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function prepareQuestion(raw) {
+    const mapped = raw.opts.map((text, idx) => ({ text, correct: idx === raw.a }));
+    const sh = shuffle(mapped);
+    return {
+      q: raw.q,
+      opts: sh.map(o => o.text),
+      a: sh.findIndex(o => o.correct)
+    };
+  }
+  function pickQuestion(isHard) {
+    const pool = isHard ? HARD_QS : NORMAL_QS;
+    const used = isHard ? state.usedHard : state.usedNormal;
+    if (used.length >= pool.length) used.length = 0;
+    const avail = pool.map((_, i) => i).filter(i => !used.includes(i));
+    const idx = avail[Math.floor(Math.random() * avail.length)];
+    used.push(idx);
+    return prepareQuestion(pool[idx]);
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+
+  function genRoomCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let s = '';
+    for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return s;
+  }
+
+  function openChannel(code) {
+    if (channel) channel.close();
+    try {
+      channel = new BroadcastChannel('badminton_psych_' + code);
+      channel.onmessage = (ev) => {
+        if (!ev.data || ev.data.type !== 'SYNC') return;
+        const d = ev.data.payload;
+        state.targetScore = d.targetScore;
+        state.score = d.score;
+        state.phase = d.phase;
+        state.currentQ = d.currentQ;
+        state.attacker = d.attacker;
+        state.defender = d.defender;
+        state.selectedIdx = d.selectedIdx;
+        if (d.phase === 'revealed') {
+          startRevealCountdown();
+        } else {
+          clearRevealTimer();
+        }
+        if (d.screen === 'game') showScreen('game');
+        if (d.animTrigger) triggerAnim(d.animTrigger.type, d.animTrigger.side);
+        renderGameUI();
+      };
+    } catch (e) {}
+  }
+
+  function broadcastState(screen = 'game', animTrigger = null) {
+    if (!channel) return;
+    channel.postMessage({
+      type: 'SYNC',
+      payload: {
+        screen,
+        targetScore: state.targetScore,
+        score: state.score,
+        phase: state.phase,
+        currentQ: state.currentQ,
+        attacker: state.attacker,
+        defender: state.defender,
+        selectedIdx: state.selectedIdx,
+        animTrigger
+      }
+    });
+  }
+
+  function showScreen(name) {
+    document.getElementById('screen-title').classList.toggle('hidden', name !== 'title');
+    document.getElementById('screen-lobby').classList.toggle('hidden', name !== 'lobby');
+    document.getElementById('screen-game').classList.toggle('hidden', name !== 'game');
+    if (name === 'game') {
+      resizeCanvas();
+      renderGameUI();
+    }
+  }
+
+  // ===== TITLE / LOBBY WIRING =====
+  document.getElementById('btn-mode-11').onclick = () => {
+    state.targetScore = 11;
+    document.getElementById('btn-mode-11').classList.add('active');
+    document.getElementById('btn-mode-25').classList.remove('active');
+  };
+  document.getElementById('btn-mode-25').onclick = () => {
+    state.targetScore = 25;
+    document.getElementById('btn-mode-25').classList.add('active');
+    document.getElementById('btn-mode-11').classList.remove('active');
+  };
+
+  function enterLobby(code, asHost) {
+    state.roomCode = code.toUpperCase();
+    state.isHost = !!asHost;
+    openChannel(state.roomCode);
+    document.getElementById('lobby-room-code').textContent = state.roomCode;
+    document.getElementById('game-room-mini').textContent = '房號：' + state.roomCode;
+    updateLobbyUI();
+    showScreen('lobby');
+  }
+
+  document.getElementById('btn-create-room').onclick = () => enterLobby(genRoomCode(), true);
+  document.getElementById('btn-join-room').onclick = () => {
+    const code = document.getElementById('input-room-code').value.trim().toUpperCase();
+    if (!code) { showToast('請輸入房間號碼'); return; }
+    enterLobby(code, false);
+  };
+  document.getElementById('btn-copy-room').onclick = () => {
+    navigator.clipboard?.writeText(state.roomCode).then(() => showToast('已複製房號 ' + state.roomCode)).catch(() => showToast('房號：' + state.roomCode));
+  };
+
+  document.getElementById('pick-blue').onclick = () => { state.myRole = 'blue'; updateLobbyUI(); };
+  document.getElementById('pick-red').onclick = () => { state.myRole = 'red'; updateLobbyUI(); };
+
+  document.getElementById('lobby-mode-11').onclick = () => { if (!state.isHost) return; state.targetScore = 11; updateLobbyUI(); };
+  document.getElementById('lobby-mode-25').onclick = () => { if (!state.isHost) return; state.targetScore = 25; updateLobbyUI(); };
+
+  function updateLobbyUI() {
+    document.getElementById('lobby-target-info').textContent = `賽制：${state.targetScore} 分制`;
+    document.getElementById('pick-blue').classList.toggle('selected', state.myRole === 'blue');
+    document.getElementById('pick-red').classList.toggle('selected', state.myRole === 'red');
+    document.getElementById('blue-status').textContent = state.myRole === 'blue' ? '已選擇' : '點擊加入';
+    document.getElementById('red-status').textContent = state.myRole === 'red' ? '已選擇' : '點擊加入';
+    document.getElementById('host-badge').textContent = state.isHost ? '你是主持人（房主）' : '你是參賽者 / 觀眾';
+    document.getElementById('lobby-host-controls').classList.toggle('hidden', !state.isHost);
+    document.getElementById('lobby-mode-11').classList.toggle('active', state.targetScore === 11);
+    document.getElementById('lobby-mode-25').classList.toggle('active', state.targetScore === 25);
+  }
+
+  document.getElementById('btn-start-match').onclick = () => {
+    clearRevealTimer();
+    state.score = { blue: 0, red: 0 };
+    state.phase = 'idle';
+    state.currentQ = null;
+    state.selectedIdx = null;
+    state.attacker = null;
+    state.defender = null;
+    showScreen('game');
+    broadcastState('game');
+  };
+  document.getElementById('btn-back-title').onclick = () => showScreen('title');
+
+  // ===== GAME CONTROLS =====
+  document.getElementById('btn-toggle-settings').onclick = () => {
+    document.getElementById('settings-panel').classList.toggle('hidden');
+  };
+  document.getElementById('btn-mute').onclick = (e) => {
+    muted = !muted;
+    e.target.textContent = muted ? '音效：關' : '音效：開';
+  };
+  document.getElementById('btn-leave-game').onclick = () => {
+    document.getElementById('settings-panel').classList.add('hidden');
+    showScreen('lobby');
+  };
+  document.getElementById('btn-host-next').onclick = startNextQuestion;
+  document.getElementById('btn-inline-next').onclick = startNextQuestion;
+
+  window.adjustScore = function(side, delta) {
+    if (!state.isHost) return;
+    state.score[side] = Math.max(0, state.score[side] + delta);
+    checkWin();
+    broadcastState('game');
+    renderGameUI();
+  };
+
+  function checkWin() {
+    const t = state.targetScore;
+    const b = state.score.blue, r = state.score.red;
+    if ((b >= t || r >= t) && Math.abs(b - r) >= 2) {
+      clearRevealTimer();
+      state.phase = 'gameover';
+      const w = b > r ? '藍方獲勝！' : '紅方獲勝！';
+      document.getElementById('winner-text').textContent = w;
+      document.getElementById('winner-text').style.color = b > r ? '#60a5fa' : '#f87171';
+      document.getElementById('winner-score').textContent = `${b} : ${r}`;
+      document.getElementById('winner-overlay').classList.remove('hidden');
+    }
+  }
+
+  document.getElementById('btn-rematch').onclick = () => {
+    clearRevealTimer();
+    document.getElementById('winner-overlay').classList.add('hidden');
+    state.score = { blue: 0, red: 0 };
+    state.phase = 'idle';
+    state.currentQ = null;
+    state.selectedIdx = null;
+    renderGameUI();
+    broadcastState('game');
+  };
+  document.getElementById('btn-winner-home').onclick = () => {
+    clearRevealTimer();
+    document.getElementById('winner-overlay').classList.add('hidden');
+    showScreen('title');
+  };
+
+  function startNextQuestion() {
+    if (!state.isHost || state.phase === 'gameover') return;
+    clearRevealTimer();
+    state.currentQ = pickQuestion(false);
+    state.phase = 'buzz';
+    state.attacker = null;
+    state.defender = null;
+    state.selectedIdx = null;
+    rally.mode = 'buzz';
+    sfx.hit();
+    renderGameUI();
+    broadcastState('game');
+  }
+
+  function handleOptionClick(idx) {
+    if (!state.currentQ || (state.phase !== 'buzz' && state.phase !== 'defense')) return;
+    if (state.myRole !== 'blue' && state.myRole !== 'red') {
+      showToast('請先在大廳選擇藍方或紅方才能作答');
+      return;
+    }
+    if (state.phase === 'defense' && state.myRole !== state.defender) {
+      showToast('目前為對手防守回合，不能代答');
+      return;
+    }
+
+    const responder = state.myRole;
+    const opp = responder === 'blue' ? 'red' : 'blue';
+    state.selectedIdx = idx;
+    const isCorrect = idx === state.currentQ.a;
+
+    if (state.phase === 'buzz') {
+      if (isCorrect) {
+        state.attacker = responder;
+        state.defender = opp;
+        state.phase = 'defense';
+        state.selectedIdx = null;
+        state.currentQ = pickQuestion(true);
+        sfx.smash();
+        triggerAnim('smash', responder);
+        showToast(`${responder === 'blue' ? '藍方' : '紅方'} 殺球！進入高難度防守`);
+        renderGameUI();
+        broadcastState('game', { type: 'smash', side: responder });
+      } else {
+        state.phase = 'revealed';
+        state.score[opp] += 1;
+        sfx.whiff();
+        triggerAnim('whiff', responder);
+        showToast(`${responder === 'blue' ? '藍方' : '紅方'} 揮空失誤！對手 +1 分`);
+        checkWin();
+        if (state.phase === 'revealed') startRevealCountdown();
+        renderGameUI();
+        broadcastState('game', { type: 'whiff', side: responder });
+      }
+    } else if (state.phase === 'defense') {
+      if (isCorrect) {
+        state.phase = 'idle';
+        state.currentQ = null;
+        state.selectedIdx = null;
+        sfx.save();
+        triggerAnim('save', responder);
+        showToast(`${responder === 'blue' ? '藍方' : '紅方'} 魚躍救球成功！`);
+        renderGameUI();
+        broadcastState('game', { type: 'save', side: responder });
+      } else {
+        state.phase = 'revealed';
+        state.score[opp] += 1;
+        sfx.score();
+        triggerAnim('whiff', responder);
+        showToast(`防守失誤！${opp === 'blue' ? '藍方' : '紅方'} +1 分`);
+        checkWin();
+        if (state.phase === 'revealed') startRevealCountdown();
+        renderGameUI();
+        broadcastState('game', { type: 'whiff', side: responder });
+      }
+    }
+  }
+
+  function renderGameUI() {
+    document.getElementById('score-blue').textContent = state.score.blue;
+    document.getElementById('score-red').textContent = state.score.red;
+    document.getElementById('target-badge').textContent = `${state.targetScore}分制`;
+
+    const roleLabel = state.myRole === 'blue' ? '藍方' : (state.myRole === 'red' ? '紅方' : '觀戰');
+    document.getElementById('role-mini').textContent = state.isHost ? `房主 / ${roleLabel}` : roleLabel;
+
+    document.querySelectorAll('.host-only').forEach(el => el.classList.toggle('hidden', !state.isHost));
+    document.getElementById('settings-role-label').textContent = state.isHost ? '你是主持人（房主）' : '參賽者 / 觀眾模式';
+
+    const pill = document.getElementById('arena-status');
+    const qTag = document.getElementById('q-tag');
+    const qTitle = document.getElementById('q-title');
+    const grid = document.getElementById('options-grid');
+    const nextBtn = document.getElementById('btn-inline-next');
+
+    grid.innerHTML = '';
+
+    if (state.phase === 'idle') {
+      pill.textContent = '拉吊對打中（長球 / 切球）';
+      qTag.className = 'q-tag tag-wait';
+      qTag.textContent = '等待發球';
+      qTitle.textContent = state.isHost ? '點擊下方按鈕開始下一題搶答' : '等待主持人按下「開始下一題搶答」…';
+      nextBtn.classList.toggle('hidden', !state.isHost);
+      rally.mode = 'idle';
+    } else if (state.phase === 'buzz') {
+      pill.textContent = '搶答進行中（平球 / 快球）';
+      qTag.className = 'q-tag tag-normal';
+      qTag.textContent = '搶答題';
+      qTitle.textContent = state.currentQ.q;
+      nextBtn.classList.add('hidden');
+      rally.mode = 'buzz';
+    } else if (state.phase === 'defense') {
+      const dName = state.defender === 'blue' ? '藍方' : '紅方';
+      pill.textContent = `${dName} 高難度防守！`;
+      qTag.className = 'q-tag tag-hard';
+      qTag.textContent = `高難度防守（限 ${dName} 作答）`;
+      qTitle.textContent = state.currentQ.q;
+      nextBtn.classList.add('hidden');
+      rally.mode = 'buzz';
+    } else if (state.phase === 'revealed') {
+      const secText = state.revealSec > 0 ? `（${state.revealSec} 秒後繼續）` : '';
+      pill.textContent = `答錯！公布正確答案 ${secText}`;
+      qTag.className = 'q-tag tag-hard';
+      qTag.textContent = `失分公布 ${secText}`;
+      qTitle.textContent = state.currentQ.q;
+      nextBtn.classList.toggle('hidden', !state.isHost);
+      rally.mode = 'idle';
+    } else if (state.phase === 'gameover') {
+      pill.textContent = '比賽結束';
+      nextBtn.classList.add('hidden');
+      rally.mode = 'idle';
+    }
+
+    if (state.currentQ && (state.phase === 'buzz' || state.phase === 'defense' || state.phase === 'revealed')) {
+      const isSpectator = state.myRole !== 'blue' && state.myRole !== 'red';
+      const isWrongDefender = state.phase === 'defense' && state.myRole !== state.defender;
+
+      state.currentQ.opts.forEach((optText, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'opt-btn';
+        if (state.phase === 'revealed') {
+          btn.disabled = true;
+          if (i === state.currentQ.a) btn.classList.add('correct');
+          else if (i === state.selectedIdx) btn.classList.add('wrong');
+        } else if (isSpectator || isWrongDefender) {
+          btn.disabled = true;
+        }
+        btn.innerHTML = `<span class="opt-idx">${i + 1}</span><span>${optText}</span>`;
+        btn.onclick = () => handleOptionClick(i);
+        grid.appendChild(btn);
+      });
+    }
+  }
+
+  // ===== CANVAS 2D BADMINTON ANIMATION =====
+  const canvas = document.getElementById('court-canvas');
+  const ctx = canvas.getContext('2d');
+
+  function resizeCanvas() {
+    if (canvas.width !== 960 || canvas.height !== 540) {
+      canvas.width = 960;
+      canvas.height = 540;
+    }
+  }
+
+  const COURT = {
+    left: 70, right: 890,
+    floorY: 455,
+    netX: 480,
+    netTopY: 315,
+    netBottomY: 455
+  };
+
+  const players = {
+    blue: { x: 240, y: 455, vx: 0, targetX: 240, facing: 1, color: '#3b82f6', swing: 0, backswing: 0, whiffT: 0, jumpY: 0, diveT: 0 },
+    red:  { x: 720, y: 455, vx: 0, targetX: 720, facing: -1, color: '#ef4444', swing: 0, backswing: 0, whiffT: 0, jumpY: 0, diveT: 0 }
+  };
+
+  const rally = {
+    mode: 'idle',
+    from: 'blue',
+    to: 'red',
+    shotType: 'clear',
+    t: 0,
+    duration: 1.55,
+    startX: 265, startY: 360,
+    endX: 695, endY: 360,
+    arcH: 175
+  };
+
+  let hitFlash = null;
+  let floatText = null;
+
+  function getRacketStrikePoint(side, shotType) {
+    const p = players[side];
+    const dir = p.facing;
+    if (shotType === 'clear' || shotType === 'smash') {
+      return { x: p.x + dir * 24, y: p.y - 108 - p.jumpY };
+    } else if (shotType === 'drop' || shotType === 'push') {
+      return { x: p.x + dir * 32, y: p.y - 68 };
+    } else {
+      return { x: p.x + dir * 30, y: p.y - 82 };
+    }
+  }
+
+  function planNextShot(fromSide, forcedType = null) {
+    const toSide = fromSide === 'blue' ? 'red' : 'blue';
+    let type = forcedType;
+    if (!type) {
+      if (rally.mode === 'idle') {
+        type = Math.random() < 0.55 ? 'clear' : 'drop';
+      } else {
+        type = Math.random() < 0.55 ? 'drive' : 'push';
+      }
+    }
+
+    if (type === 'clear') {
+      players[toSide].targetX = toSide === 'blue' ? 165 + Math.random() * 85 : 710 + Math.random() * 85;
+      rally.duration = 1.55 + Math.random() * 0.2;
+      rally.arcH = 185;
+    } else if (type === 'drop') {
+      players[toSide].targetX = toSide === 'blue' ? 345 + Math.random() * 55 : 560 + Math.random() * 55;
+      rally.duration = 1.38 + Math.random() * 0.16;
+      rally.arcH = 95;
+    } else if (type === 'drive') {
+      players[toSide].targetX = toSide === 'blue' ? 250 + Math.random() * 80 : 630 + Math.random() * 80;
+      rally.duration = 1.12 + Math.random() * 0.12;
+      rally.arcH = 42;
+    } else if (type === 'push') {
+      players[toSide].targetX = toSide === 'blue' ? 320 + Math.random() * 65 : 575 + Math.random() * 65;
+      rally.duration = 1.08 + Math.random() * 0.12;
+      rally.arcH = 55;
+    } else if (type === 'smash') {
+      players[toSide].targetX = toSide === 'blue' ? 190 : 770;
+      rally.duration = 0.62;
+      rally.arcH = 22;
+    }
+
+    const sPt = getRacketStrikePoint(fromSide, type);
+    rally.from = fromSide;
+    rally.to = toSide;
+    rally.shotType = type;
+    rally.t = 0;
+    rally.startX = sPt.x;
+    rally.startY = sPt.y;
+    players[fromSide].swing = 1;
+    hitFlash = { x: sPt.x, y: sPt.y, life: 0.22 };
+  }
+
+  function triggerAnim(type, side) {
+    const p = players[side];
+    if (type === 'smash') {
+      p.jumpY = 34;
+      planNextShot(side, 'smash');
+      floatText = { x: p.x, y: p.y - 140, text: '殺球！', color: '#fde047', life: 0.9 };
+    } else if (type === 'whiff') {
+      p.whiffT = 0.85;
+      floatText = { x: p.x, y: p.y - 125, text: '揮空！', color: '#f87171', life: 1.0 };
+    } else if (type === 'save') {
+      p.diveT = 0.65;
+      floatText = { x: p.x, y: p.y - 115, text: '救球！', color: '#4ade80', life: 0.9 };
+    }
+  }
+
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function update(dt) {
+    const maxSpeed = rally.mode === 'buzz' ? 285 : 210;
+    ['blue', 'red'].forEach(side => {
+      const p = players[side];
+      const dx = p.targetX - p.x;
+      const desiredV = Math.max(-maxSpeed, Math.min(maxSpeed, dx * 4.2));
+      p.vx += (desiredV - p.vx) * Math.min(1, dt * 8);
+      p.x += p.vx * dt;
+
+      if (side === 'blue') p.x = Math.max(95, Math.min(430, p.x));
+      else p.x = Math.max(530, Math.min(865, p.x));
+
+      p.swing = Math.max(0, p.swing - dt * 3.8);
+      p.whiffT = Math.max(0, p.whiffT - dt);
+      p.diveT = Math.max(0, p.diveT - dt);
+      p.jumpY = Math.max(0, p.jumpY - dt * 85);
+    });
+
+    rally.t += dt / rally.duration;
+    const recv = players[rally.to];
+    const ePt = getRacketStrikePoint(rally.to, rally.shotType);
+    rally.endX = ePt.x;
+    rally.endY = ePt.y;
+
+    if (rally.t >= 0.45 && rally.t < 0.88) {
+      recv.backswing = Math.min(1, (rally.t - 0.45) / 0.35);
+    } else if (rally.t >= 0.88) {
+      recv.backswing = Math.max(0, 1 - (rally.t - 0.88) / 0.12);
+    } else {
+      recv.backswing = Math.max(0, recv.backswing - dt * 4);
+    }
+
+    if (rally.t >= 1) {
+      planNextShot(rally.to);
+    }
+
+    if (hitFlash) {
+      hitFlash.life -= dt;
+      if (hitFlash.life <= 0) hitFlash = null;
+    }
+    if (floatText) {
+      floatText.y -= dt * 32;
+      floatText.life -= dt;
+      if (floatText.life <= 0) floatText = null;
+    }
+  }
+
+  function drawCourt() {
+    const bg = ctx.createLinearGradient(0, 0, 0, 540);
+    bg.addColorStop(0, '#0f172a');
+    bg.addColorStop(0.7, '#1e293b');
+    bg.addColorStop(1, '#09111e');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 960, 540);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    ctx.beginPath(); ctx.ellipse(260, 0, 180, 90, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(700, 0, 180, 90, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#0d7a5f';
+    ctx.beginPath();
+    ctx.moveTo(95, 422);
+    ctx.lineTo(865, 422);
+    ctx.lineTo(920, 492);
+    ctx.lineTo(40, 492);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(355, 422); ctx.lineTo(335, 492);
+    ctx.moveTo(605, 422); ctx.lineTo(625, 492);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(480, 422); ctx.lineTo(480, 492);
+    ctx.stroke();
+
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(145, 422); ctx.lineTo(100, 492);
+    ctx.moveTo(815, 422); ctx.lineTo(860, 492);
+    ctx.stroke();
+  }
+
+  function drawPlayer(side) {
+    const p = players[side];
+    const dir = p.facing;
+    const x = p.x;
+    const y = p.y - p.jumpY;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(x, COURT.floorY + 6, 26, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.translate(x, y);
+    if (p.whiffT > 0) ctx.rotate(dir * 0.28 * Math.sin(p.whiffT * 10));
+    if (p.diveT > 0) ctx.rotate(dir * 0.42);
+
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-6, -34); ctx.lineTo(-14, 0);
+    ctx.moveTo(6, -34); ctx.lineTo(14, 0);
+    ctx.stroke();
+
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    if (ctx.roundRect) {
+      ctx.roundRect(-14, -76, 28, 44, 8);
+    } else {
+      ctx.rect(-14, -76, 28, 44);
+    }
+    ctx.fill();
+
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.arc(0, -90, 13, 0, Math.PI * 2);
+    ctx.fill();
+
+    let armAngle = dir === 1 ? -0.45 : Math.PI + 0.45;
+    if (p.backswing > 0) {
+      armAngle += (dir === 1 ? -1 : 1) * 1.15 * p.backswing;
+    } else if (p.swing > 0) {
+      armAngle += (dir === 1 ? 1 : -1) * 0.95 * p.swing;
+    }
+    if (p.whiffT > 0) {
+      armAngle += (dir === 1 ? 1 : -1) * 1.3;
+    }
+
+    const shoulderX = dir * 10;
+    const shoulderY = -66;
+    ctx.save();
+    ctx.translate(shoulderX, shoulderY);
+    ctx.rotate(armAngle);
+    ctx.strokeStyle = '#fde68a';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(22, 0);
+    ctx.stroke();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(22, 0); ctx.lineTo(44, 0);
+    ctx.stroke();
+    ctx.strokeStyle = p.color;
+    ctx.lineWidth = 3;
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.beginPath();
+    ctx.ellipse(54, 0, 12, 8, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+
+    if (p.whiffT > 0) {
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(dir * -18, -98, 3, 0, Math.PI * 2);
+      ctx.arc(dir * -26, -90, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawNet() {
+    const nx = COURT.netX;
+    const topY = COURT.netTopY;
+    const botY = COURT.netBottomY + 12;
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(nx - 4, topY - 4, 8, botY - topY + 6);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(nx - 14, botY - 2, 28, 8);
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+    ctx.fillRect(nx - 2, topY, 4, botY - topY - 28);
+
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.38)';
+    ctx.lineWidth = 1;
+    for (let y = topY + 10; y < botY - 28; y += 12) {
+      ctx.beginPath();
+      ctx.moveTo(nx - 2, y); ctx.lineTo(nx + 2, y);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(nx - 4, topY, 8, 12);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(nx - 4, topY, 8, 12);
+  }
+
+  function drawShuttlecock() {
+    const t = Math.min(1, rally.t);
+    const x = rally.startX + (rally.endX - rally.startX) * t;
+    const baseY = rally.startY + (rally.endY - rally.startY) * t;
+    const y = baseY - Math.sin(t * Math.PI) * rally.arcH;
+
+    if (rally.shotType === 'smash' || rally.mode === 'buzz') {
+      ctx.strokeStyle = rally.shotType === 'smash' ? 'rgba(251,146,60,0.65)' : 'rgba(255,255,255,0.28)';
+      ctx.lineWidth = rally.shotType === 'smash' ? 6 : 3;
+      ctx.beginPath();
+      const pt = Math.max(0, t - 0.14);
+      const px = rally.startX + (rally.endX - rally.startX) * pt;
+      const py = rally.startY + (rally.endY - rally.startY) * pt - Math.sin(pt * Math.PI) * rally.arcH;
+      ctx.moveTo(px, py);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    }
+
+    ctx.save();
+    ctx.translate(x, y);
+    const vx = rally.endX - rally.startX;
+    const vy = (rally.endY - rally.startY) - Math.cos(t * Math.PI) * Math.PI * rally.arcH;
+    ctx.rotate(Math.atan2(vy, vx));
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(-10, -5); ctx.lineTo(0, 0); ctx.lineTo(-10, 5);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = rally.shotType === 'smash' ? '#fb923c' : '#e2e8f0';
+    ctx.beginPath();
+    ctx.arc(2, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function draw() {
+    drawCourt();
+    drawPlayer('blue');
+    drawNet();
+    drawPlayer('red');
+    drawShuttlecock();
+
+    if (hitFlash) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(253,224,71,${hitFlash.life * 4})`;
+      ctx.lineWidth = 3;
+      const r = (0.22 - hitFlash.life) * 90 + 6;
+      ctx.beginPath(); ctx.arc(hitFlash.x, hitFlash.y, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    if (floatText) {
+      ctx.save();
+      ctx.font = 'bold 28px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = floatText.color;
+      ctx.globalAlpha = Math.min(1, floatText.life * 1.4);
+      ctx.fillText(floatText.text, floatText.x, floatText.y);
+      ctx.restore();
+    }
+  }
+
+  planNextShot('blue', 'clear');
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
