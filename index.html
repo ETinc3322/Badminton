@@ -552,7 +552,30 @@
     usedTrivia: []
   };
   let selectedTarget = 11;
+  // PeerJS: room host relays game messages over WebRTC data connections.
   let channel = null;
+  let peer = null;
+  let connections = new Set();
+  let roomAttempt = 0;
+  let peerLibrary = null;
+  function loadPeer() {
+    if (window.Peer) return Promise.resolve(window.Peer);
+    if (!peerLibrary) peerLibrary = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js';
+      script.onload = () => window.Peer ? resolve(window.Peer) : reject(new Error('連線套件載入失敗'));
+      script.onerror = () => reject(new Error('連線套件載入失敗'));
+      document.head.appendChild(script);
+    }).catch(error => { peerLibrary = null; throw error; });
+    return peerLibrary;
+  }
+  function closeNetwork() {
+    roomAttempt++;
+    for (const c of connections) { try { c.close(); } catch {} }
+    connections.clear();
+    if (peer) { const p = peer; peer = null; try { p.destroy(); } catch {} }
+    channel = null;
+  }
   let joinTimer;
   let phaseTimer;
   let waitingForEntry = false;
@@ -588,7 +611,15 @@
 
 
   function send(message) {
-    channel?.postMessage(message);
+    if (state.isHost) {
+      for (const c of connections) {
+        if (c.open && (!message.recipient || c.peer === message.recipient)) {
+          try { c.send(message); } catch {}
+        }
+      }
+    } else if (channel?.open) {
+      try { channel.send(message); } catch {}
+    }
   }
 
   function broadcastMatch(recipient = null) {
@@ -656,26 +687,19 @@
     }
   }
 
-  function enterRoom(code, isHost) {
-    if (typeof BroadcastChannel !== 'function' && !isHost) {
-      $('join-feedback').textContent = '此瀏覽器無法同步分頁，請改為建立房間。';
-      return;
-    }
-
+  async function enterRoom(code, isHost) {
+    closeNetwork();
+    const attempt = roomAttempt;
     state.roomCode = code;
     state.isHost = isHost;
     roomAnimation = DEFAULT_ANIMATION;
-    state.connected = isHost;
+    state.connected = false;
     state.targetScore = selectedTarget;
     state.usedPsychology = [];
     state.usedTrivia = [];
     state.localSide = 'blue';
     $('local-pick-blue').setAttribute('aria-pressed', true);
     $('local-pick-red').setAttribute('aria-pressed', false);
-    if (typeof BroadcastChannel === 'function') {
-      channel = new BroadcastChannel('badminton_psych_' + code);
-      channel.onmessage = onRoomMessage;
-    }
     $('lobby-room-code').textContent = code;
     $('btn-copy-room').textContent = '複製';
     $('game-room-mini').textContent = code;
@@ -683,15 +707,58 @@
     renderLobby();
     showScreen('lobby');
     $('btn-back-title').focus();
-    if (isHost) return;
-    send({ type: 'JOIN', sender: pageId });
-    joinTimer = setTimeout(() => leaveRoom('找不到房間。請確認房號與房主分頁。'), 2500);
+    const fail = message => {
+      if (attempt === roomAttempt) leaveRoom(message, false);
+    };
+    joinTimer = setTimeout(() => fail('連線逾時。請確認房號、房主仍在線上，並檢查網路。'), 20000);
+    try {
+      const Peer = await loadPeer();
+      if (attempt !== roomAttempt) return;
+      const roomId = 'badminton-psych-v1-' + code.toLowerCase();
+      const p = peer = isHost ? new Peer(roomId) : new Peer(pageId);
+      p.on('open', () => {
+        if (attempt !== roomAttempt) return;
+        if (isHost) {
+          clearTimeout(joinTimer);
+          state.connected = true;
+          renderLobby();
+        } else {
+          const c = channel = p.connect(roomId, { reliable: true, serialization: 'json' });
+          c.on('open', () => { if (attempt === roomAttempt) send({ type: 'JOIN', sender: p.id }); });
+          c.on('data', data => {
+            if (attempt !== roomAttempt || !data || typeof data !== 'object') return;
+            // The existing match protocol addresses the joining player's ID.
+            onRoomMessage({ data });
+          });
+          c.on('close', () => fail('與房主的連線已中斷。'));
+          c.on('error', () => fail('無法連線至房主。'));
+        }
+      });
+      p.on('connection', c => {
+        if (attempt !== roomAttempt || !isHost) { c.close(); return; }
+        connections.add(c);
+        c.on('data', data => {
+          if (attempt !== roomAttempt || !data || typeof data !== 'object') return;
+          if (data.type === 'JOIN') data.sender = c.peer;
+          onRoomMessage({ data });
+        });
+        c.on('close', () => connections.delete(c));
+        c.on('error', () => connections.delete(c));
+      });
+      p.on('error', error => {
+        if (error.type === 'peer-unavailable') fail('找不到房間。請確認房號與房主仍在線上。');
+        else if (error.type === 'unavailable-id') fail('房號已被使用，請重新建立房間。');
+        else fail('網路連線失敗，請檢查網路後重試。');
+      });
+      p.on('disconnected', () => {
+        if (attempt === roomAttempt) fail('連線服務已中斷，請重新加入房間。');
+      });
+    } catch (error) { fail('連線服務載入失敗，請檢查網路後重試。'); }
   }
 
   function leaveRoom(message = '', notify = true) {
     if (notify && state.isHost) send({ type: 'CLOSED' });
-    channel?.close();
-    channel = null;
+    closeNetwork();
     clearTimeout(joinTimer);
     clearTimeout(phaseTimer);
     waitingForEntry = false;
@@ -758,8 +825,7 @@
   $('btn-winner-home').onclick = () => leaveRoom();
   window.addEventListener('pagehide', () => {
     if (state.isHost) send({ type: 'CLOSED' });
-    channel?.close();
-    channel = null;
+    closeNetwork();
   });
   window.addEventListener('pageshow', event => {
     if (event.persisted && (state.roomCode || state.isTesting)) leaveRoom('', false);
@@ -780,7 +846,7 @@
     $('pick-neutral').textContent = state.isHost ? '雙方代答' : '觀戰';
     $('btn-start-match').hidden = !state.isHost && !state.started;
     $('btn-start-match').textContent = state.isHost ? '開始比賽' : '進入比賽';
-    $('lobby-status').textContent = !state.connected ? '正在尋找房間…' :
+    $('lobby-status').textContent = !state.connected ? '正在連線…' :
       !state.isHost && !state.started ? '等待房主開賽' : '';
     $('lobby-status').hidden = !$('lobby-status').textContent;
   }
