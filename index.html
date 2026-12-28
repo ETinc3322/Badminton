@@ -66,7 +66,7 @@
   #btn-create-room { background: var(--amber); border-color: var(--amber); color: #451a03; }
   #btn-join-room { background: #3b82f6; border-color: #3b82f6; color: var(--bg); }
   .choice[aria-pressed="true"] { border-color: var(--blue); color: #93c5fd; background: rgb(59 130 246 / .2); }
-  :is(#pick-red, #test-pick-red)[aria-pressed="true"] {
+  :is(#pick-red, #local-pick-red, #test-pick-red)[aria-pressed="true"] {
     border-color: var(--red);
     color: #fca5a5;
     background: rgb(239 68 68 / .22);
@@ -220,11 +220,12 @@
         <strong id="lobby-room-code" class="room-code"></strong>
         <button class="btn" id="btn-copy-room" aria-label="複製房號">複製</button>
       </div>
-      <p class="subtle">分享房號，讓不同手機或電腦也能加入。</p>
+      <p class="subtle">請在同一瀏覽器的其他分頁加入。</p>
       <p class="subtle" id="lobby-target-info"></p>
       <div class="choice-group" role="group" aria-label="選擇身分">
-        <button class="choice" id="pick-blue" aria-pressed="false">加入藍方</button>
-        <button class="choice" id="pick-red" aria-pressed="false">加入紅方</button>
+        <button class="choice" id="pick-blue" aria-pressed="false">藍方</button>
+        <button class="choice" id="pick-red" aria-pressed="false">紅方</button>
+        <button class="choice" id="pick-neutral" aria-pressed="true"></button>
       </div>
       <button class="btn primary" id="btn-start-match">開始比賽</button>
       <p class="subtle" id="lobby-status" role="status"></p>
@@ -267,6 +268,10 @@
           <button class="choice" id="test-pick-host" aria-pressed="true">主持人</button>
           <button class="choice" id="test-pick-blue" aria-pressed="false">藍方</button>
           <button class="choice" id="test-pick-red" aria-pressed="false">紅方</button>
+        </div>
+        <div class="choice-group" id="local-side-picker" role="group" aria-label="選擇代答陣營" hidden>
+          <button class="choice" id="local-pick-blue" aria-pressed="true">藍方代答</button>
+          <button class="choice" id="local-pick-red" aria-pressed="false">紅方代答</button>
         </div>
         <div class="options-grid" id="options-grid"></div>
         <button class="btn primary" id="btn-inline-next" hidden>出題</button>
@@ -353,7 +358,6 @@
   </div>
 </dialog>
 
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 (() => {
   // ===== 搶答：心理學 =====
@@ -572,6 +576,7 @@
     started: false,
     targetScore: 11,
     myRole: null,
+    localSide: 'blue',
     score: { blue: 0, red: 0 },
     phase: 'idle',
     round: 0,
@@ -587,9 +592,7 @@
     usedTrivia: []
   };
   let selectedTarget = 11;
-  let peer = null;
-  let hostConnection = null;
-  const roomConnections = new Map();
+  let channel = null;
   let joinTimer;
   let phaseTimer;
   let waitingForEntry = false;
@@ -625,14 +628,7 @@
 
 
   function send(message) {
-    if (state.isHost) {
-      if (message.recipient) {
-        const connection = roomConnections.get(message.recipient);
-        if (connection?.open) connection.send(message);
-      } else {
-        for (const connection of roomConnections.values()) if (connection.open) connection.send(message);
-      }
-    } else if (hostConnection?.open) hostConnection.send(message);
+    channel?.postMessage(message);
   }
 
   function broadcastMatch(recipient = null) {
@@ -658,12 +654,9 @@
     });
   }
 
-  function onRoomMessage({ data, connection }) {
+  function onRoomMessage({ data }) {
     if (state.isHost) {
-      if (data.type === 'JOIN' && connection) {
-        roomConnections.set(data.sender, connection);
-        broadcastMatch(data.sender);
-      }
+      if (data.type === 'JOIN') broadcastMatch(data.sender);
       if (data.type === 'ANSWER') handleAnswer(data.index, data.side, data.round);
       return;
     }
@@ -703,26 +696,26 @@
     }
   }
 
-  function roomPeerId(code) {
-    return 'badminton-' + code.toLowerCase();
-  }
-
   function enterRoom(code, isHost) {
-    if (typeof Peer !== 'function') {
-      $('join-feedback').textContent = '連線模組載入失敗，請重新整理頁面後再試。';
+    if (typeof BroadcastChannel !== 'function' && !isHost) {
+      $('join-feedback').textContent = '此瀏覽器無法同步分頁，請改為建立房間。';
       return;
     }
+
     state.roomCode = code;
     state.isHost = isHost;
     roomAnimation = DEFAULT_ANIMATION;
-    state.connected = false;
-    state.started = false;
-    state.myRole = null;
+    state.connected = isHost;
     state.targetScore = selectedTarget;
     state.usedPsychology = [];
     state.usedTrivia = [];
-    roomConnections.clear();
-    hostConnection = null;
+    state.localSide = 'blue';
+    $('local-pick-blue').setAttribute('aria-pressed', true);
+    $('local-pick-red').setAttribute('aria-pressed', false);
+    if (typeof BroadcastChannel === 'function') {
+      channel = new BroadcastChannel('badminton_psych_' + code);
+      channel.onmessage = onRoomMessage;
+    }
     $('lobby-room-code').textContent = code;
     $('btn-copy-room').textContent = '複製';
     $('game-room-mini').textContent = code;
@@ -730,65 +723,16 @@
     renderLobby();
     showScreen('lobby');
     $('btn-back-title').focus();
-
-    try {
-      if (isHost) {
-        peer = new Peer(roomPeerId(code));
-        peer.on('open', () => {
-          if (!state.isHost || state.roomCode !== code) return;
-          state.connected = true;
-          renderLobby();
-        });
-        peer.on('connection', connection => {
-          connection.on('data', data => onRoomMessage({ data, connection }));
-          connection.on('close', () => {
-            for (const [id, current] of roomConnections) if (current === connection) roomConnections.delete(id);
-          });
-          connection.on('error', () => {
-            for (const [id, current] of roomConnections) if (current === connection) roomConnections.delete(id);
-          });
-        });
-        peer.on('error', error => {
-          if (!state.isHost || state.roomCode !== code) return;
-          leaveRoom(error.type === 'unavailable-id' ? '房號已被使用，請重新建立房間。' : '房間連線失敗，請確認網路後重試。', false);
-        });
-      } else {
-        peer = new Peer();
-        peer.on('open', () => {
-          if (state.isHost || state.roomCode !== code) return;
-          hostConnection = peer.connect(roomPeerId(code), { reliable: true });
-          hostConnection.on('open', () => send({ type: 'JOIN', sender: pageId }));
-          hostConnection.on('data', data => onRoomMessage({ data }));
-          hostConnection.on('close', () => {
-            if (state.roomCode === code) leaveRoom('與房主的連線已中斷。', false);
-          });
-          hostConnection.on('error', () => {
-            if (state.roomCode === code) leaveRoom('房間連線失敗，請重新加入。', false);
-          });
-        });
-        peer.on('error', error => {
-          if (state.isHost || state.roomCode !== code) return;
-          leaveRoom(error.type === 'peer-unavailable' ? '找不到房間，請確認房號及房主是否在線。' : '連線失敗，請確認網路後重新加入。', false);
-        });
-        joinTimer = setTimeout(() => {
-          if (!state.connected && state.roomCode === code) leaveRoom('連線逾時，請確認房號及房主是否在線。', false);
-        }, 15000);
-      }
-    } catch {
-      leaveRoom('無法建立連線，請重新整理頁面後再試。', false);
-    }
+    if (isHost) return;
+    send({ type: 'JOIN', sender: pageId });
+    joinTimer = setTimeout(() => leaveRoom('找不到房間。請確認房號與房主分頁。'), 2500);
   }
 
   function leaveRoom(message = '', notify = true) {
     if (notify && state.isHost) send({ type: 'CLOSED' });
+    channel?.close();
+    channel = null;
     clearTimeout(joinTimer);
-    const oldPeer = peer;
-    peer = null;
-    hostConnection?.close();
-    hostConnection = null;
-    for (const connection of roomConnections.values()) connection.close();
-    roomConnections.clear();
-    if (oldPeer) setTimeout(() => { try { oldPeer.destroy(); } catch {} }, 180);
     clearTimeout(phaseTimer);
     waitingForEntry = false;
     Object.assign(state, { isHost: false, isTesting: false, connected: false, started: false, myRole: null, roomCode: '', action: null, phaseEndsAt: 0 });
@@ -854,18 +798,15 @@
   $('btn-winner-home').onclick = () => leaveRoom();
   window.addEventListener('pagehide', () => {
     if (state.isHost) send({ type: 'CLOSED' });
-    try { peer?.destroy(); } catch {}
-    peer = null;
-    hostConnection = null;
-    roomConnections.clear();
+    channel?.close();
+    channel = null;
   });
   window.addEventListener('pageshow', event => {
     if (event.persisted && (state.roomCode || state.isTesting)) leaveRoom('', false);
   });
 
-  for (const [id, role] of [['pick-blue', 'blue'], ['pick-red', 'red']]) {
+  for (const [id, role] of [['pick-blue', 'blue'], ['pick-red', 'red'], ['pick-neutral', null]]) {
     $(id).onclick = () => {
-      if (state.isHost) return;
       state.myRole = role;
       renderLobby();
     };
@@ -875,10 +816,9 @@
     $('lobby-target-info').textContent = state.connected ? `${state.targetScore} 分制` : '';
     $('pick-blue').setAttribute('aria-pressed', state.myRole === 'blue');
     $('pick-red').setAttribute('aria-pressed', state.myRole === 'red');
-    $('pick-blue').disabled = state.isHost;
-    $('pick-red').disabled = state.isHost;
+    $('pick-neutral').setAttribute('aria-pressed', state.myRole === null);
+    $('pick-neutral').textContent = state.isHost ? '雙方代答' : '觀戰';
     $('btn-start-match').hidden = !state.isHost && !state.started;
-    $('btn-start-match').disabled = state.isHost && !state.connected;
     $('btn-start-match').textContent = state.isHost ? '開始比賽' : '進入比賽';
     $('lobby-status').textContent = !state.connected ? '正在尋找房間…' :
       !state.isHost && !state.started ? '等待房主開賽' : '';
@@ -934,6 +874,14 @@
     };
   }
 
+  for (const side of ['blue', 'red']) {
+    $('local-pick-' + side).onclick = () => {
+      state.localSide = side;
+      $('local-pick-blue').setAttribute('aria-pressed', side === 'blue');
+      $('local-pick-red').setAttribute('aria-pressed', side === 'red');
+    };
+  }
+
   document.querySelectorAll('.mini-adj').forEach(button => {
     button.onclick = () => {
       if (!canControlMatch() || state.action || state.phase === 'gameover') return;
@@ -969,12 +917,13 @@
 
   function canAnswer() {
     if (state.phase !== 'buzz' && state.phase !== 'defense') return false;
+    if (state.isHost && !state.isTesting && state.myRole === null) return true;
     return state.myRole !== null && (state.phase === 'buzz' || state.myRole === state.defender);
   }
 
   function submitAnswer(index) {
     if (!canAnswer()) return;
-    const side = state.myRole;
+    const side = state.myRole ?? (state.phase === 'defense' ? state.defender : state.localSide);
     if (state.isHost) handleAnswer(index, side, state.round);
     else {
       $('options-grid').querySelectorAll('button').forEach(button => { button.disabled = true; });
@@ -1105,6 +1054,7 @@
       $('test-pick-blue').setAttribute('aria-pressed', state.myRole === 'blue');
       $('test-pick-red').setAttribute('aria-pressed', state.myRole === 'red');
     }
+    $('local-side-picker').hidden = !(canControl && !state.isTesting && state.myRole === null && state.phase === 'buzz');
     const idle = state.phase === 'idle';
     const revealed = answerRevealed();
     const asking = state.phase === 'buzz' || state.phase === 'defense';
