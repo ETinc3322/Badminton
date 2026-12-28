@@ -561,11 +561,29 @@
   function loadPeer() {
     if (window.Peer) return Promise.resolve(window.Peer);
     if (!peerLibrary) peerLibrary = new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js';
-      script.onload = () => window.Peer ? resolve(window.Peer) : reject(new Error('連線套件載入失敗'));
-      script.onerror = () => reject(new Error('連線套件載入失敗'));
-      document.head.appendChild(script);
+      const urls = [
+        'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js',
+        'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'
+      ];
+      const next = () => {
+        if (!urls.length) { reject(new Error('連線套件載入失敗')); return; }
+        const script = document.createElement('script');
+        script.src = urls.shift();
+        let done = false;
+        const timer = setTimeout(() => finish(false), 6000);
+        const finish = ok => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          script.onload = script.onerror = null;
+          if (ok && window.Peer) resolve(window.Peer);
+          else { script.remove(); next(); }
+        };
+        script.onload = () => finish(true);
+        script.onerror = () => finish(false);
+        document.head.appendChild(script);
+      };
+      next();
     }).catch(error => { peerLibrary = null; throw error; });
     return peerLibrary;
   }
