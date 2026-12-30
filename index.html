@@ -220,7 +220,7 @@
         <strong id="lobby-room-code" class="room-code"></strong>
         <button class="btn" id="btn-copy-room" aria-label="複製房號">複製</button>
       </div>
-      <p class="subtle">請在同一瀏覽器的其他分頁加入。</p>
+      <p class="subtle"><span id="room-help">此為離線版，僅限同一瀏覽器的其他分頁加入。跨裝置請使用房間伺服器。</span></p>
       <p class="subtle" id="lobby-target-info"></p>
       <div class="choice-group" role="group" aria-label="選擇身分">
         <button class="choice" id="pick-blue" aria-pressed="false">藍方</button>
@@ -552,6 +552,8 @@
     usedTrivia: []
   };
   let selectedTarget = 11;
+  const online = document.documentElement.hasAttribute('data-online');
+  if (online) $('room-help').textContent = '請在其他裝置開啟相同網址，輸入房號加入。';
   let channel = null;
   let joinTimer;
   let phaseTimer;
@@ -588,7 +590,8 @@
 
 
   function send(message) {
-    channel?.postMessage(message);
+    if (!online) channel?.postMessage(message);
+    else if (channel?.readyState === WebSocket.OPEN) channel.send(JSON.stringify(message));
   }
 
   function broadcastMatch(recipient = null) {
@@ -657,7 +660,7 @@
   }
 
   function enterRoom(code, isHost) {
-    if (typeof BroadcastChannel !== 'function' && !isHost) {
+    if (!online && typeof BroadcastChannel !== 'function' && !isHost) {
       $('join-feedback').textContent = '此瀏覽器無法同步分頁，請改為建立房間。';
       return;
     }
@@ -665,14 +668,36 @@
     state.roomCode = code;
     state.isHost = isHost;
     roomAnimation = DEFAULT_ANIMATION;
-    state.connected = isHost;
+    state.connected = isHost && !online;
     state.targetScore = selectedTarget;
     state.usedPsychology = [];
     state.usedTrivia = [];
     state.localSide = 'blue';
     $('local-pick-blue').setAttribute('aria-pressed', true);
     $('local-pick-red').setAttribute('aria-pressed', false);
-    if (typeof BroadcastChannel === 'function') {
+    if (online) {
+      const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const socket = new WebSocket(protocol + '//' + location.host + '/rooms/' + code + (isHost ? '/host' : '/guest'));
+      channel = socket;
+      joinTimer = setTimeout(() => leaveRoom('連線逾時，請重新加入。', false), 10000);
+      socket.onopen = () => {
+        if (channel === socket && !isHost) send({ type: 'JOIN', sender: pageId });
+      };
+      socket.onmessage = event => {
+        if (channel !== socket) return;
+        const data = JSON.parse(event.data);
+        if (isHost && data.type === 'READY') {
+          clearTimeout(joinTimer);
+          state.connected = true;
+          renderLobby();
+        } else onRoomMessage({ data });
+      };
+      socket.onclose = event => {
+        if (channel !== socket) return;
+        const errors = { 4000: '房主已離開房間。', 4001: '房號已使用，請重新建立。', 4004: '找不到房間，請確認網址和房號。' };
+        leaveRoom(errors[event.code] || '連線中斷，請確認網路後重新連線。', false);
+      };
+    } else if (typeof BroadcastChannel === 'function') {
       channel = new BroadcastChannel('badminton_psych_' + code);
       channel.onmessage = onRoomMessage;
     }
@@ -683,7 +708,7 @@
     renderLobby();
     showScreen('lobby');
     $('btn-back-title').focus();
-    if (isHost) return;
+    if (isHost || online) return;
     send({ type: 'JOIN', sender: pageId });
     joinTimer = setTimeout(() => leaveRoom('找不到房間。請確認房號與房主分頁。'), 2500);
   }
@@ -778,6 +803,7 @@
     $('pick-red').setAttribute('aria-pressed', state.myRole === 'red');
     $('pick-neutral').setAttribute('aria-pressed', state.myRole === null);
     $('pick-neutral').textContent = state.isHost ? '雙方代答' : '觀戰';
+    $('btn-start-match').disabled = !state.connected;
     $('btn-start-match').hidden = !state.isHost && !state.started;
     $('btn-start-match').textContent = state.isHost ? '開始比賽' : '進入比賽';
     $('lobby-status').textContent = !state.connected ? '正在尋找房間…' :
